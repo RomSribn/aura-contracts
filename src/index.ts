@@ -5,6 +5,7 @@ export * from './chat-settings';
 export * from './review';
 export * from './device';
 export * from './consent';
+export * from './ad-attribution';
 export * from './session';
 export * from './wallet';
 export * from './card-top-up';

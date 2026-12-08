@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { AdAttribution } from './ad-attribution';
 import { TermsConsent } from './consent';
 
 /**
@@ -91,6 +92,14 @@ export const CardTopUpRequest = z.object({
    * A repeat of the same `paymentId` is answered as before, without it.
    */
   termsConsent: TermsConsent.optional(),
+  /**
+   * The cookie-banner choice and where the person came from (`v0.36.0`,
+   * `AURAT-0227`, `AURAT-0228`) — sent with every new attempt once a choice
+   * has been made. Counted for a new attempt only. **Never a `400` because of
+   * this field**: the server drops a value it cannot read, and the payment
+   * goes on.
+   */
+  adAttribution: AdAttribution.optional(),
 });
 export type CardTopUpRequest = z.infer<typeof CardTopUpRequest>;
 
