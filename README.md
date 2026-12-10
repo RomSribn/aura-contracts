@@ -17,7 +17,7 @@ server refuses a season by them, the clients draw by them (see `v0.27.0`).
 |---|---|---|
 | `money` | `Currency` (USD) | AURAD-0002 |
 | `advisor` | `AdvisorId`, `Advisor`, `AdvisorReview`, `AdvisorCategory`, `AdvisorsResponse` | AURAD-0001, AURAT-0013, AURAF-0014 |
-| `chat` | `Message`, `MessageDirection` (`user`/`advisor`/`system`), `MESSAGE_MARKERS`, `MessageTranslation`, `MessageTranslationUpdate`, `SendMessageRequest`, `HistoryQuery`/`HistoryResponse`, `WsServerEvent`, `MessagePushData` | AURAI-0002, AURAD-0001/0003, AURAF-0018, AURAF-0023, AURAF-0024 |
+| `chat` | `Message`, `MessageDirection` (`user`/`advisor`/`system`), `MESSAGE_MARKERS`, `MessageTranslation`, `MessageTranslationUpdate`, `SendMessageRequest`, `HistoryQuery`/`HistoryResponse`, `ConversationSummary`/`ConversationsResponse`, `WsServerEvent`, `MessagePushData` | AURAI-0002, AURAD-0001/0003, AURAF-0018, AURAF-0023, AURAF-0024, AURAT-0236 |
 | `chat-settings` | `ChatSettings`, `ChatConsent`, `CHAT_CONSENT_VERSION`, `ChatSettingsPatchRequest`, `ChatSettingsRefusalCode` | AURAF-0024, AURAI-0012 |
 | `device` | `DeviceToken`, `RegisterDeviceRequest` | AURAF-0007-002 |
 | `session` | `Session`, `SessionStatus`, `SessionFinishReason`, `SessionPricing`, `SessionInvite`, book/extend/finish/active requests + responses, `SessionResponse`, `SessionPriceDiscount`, `SESSION_DISCOUNT_KINDS`, `SESSION_PRICE_CHANGED` | AURAD-0002, AURAT-0008, AURAF-0013, AURAF-0020 |
@@ -43,6 +43,15 @@ floats. Session and wallet shapes were aligned to the as-built BFF in
 `WsServerEvent` are forward contracts the BFF starts emitting in `AURAT-0009`;
 the chat-translation shapes of `v0.31.0` are forward contracts too, until the
 BFF's chat-settings and translation pipeline ship (`AURAF-0024`).
+
+`v0.37.0` adds the **conversation list** (BFF `AURAT-0236`, web `AURAT-0237`):
+`ConversationsResponse` for the new `GET /v1/conversations` — one
+`ConversationSummary` (`advisorId`, `lastMessage`) per advisor the signed-in
+person has a visible message with, freshest first, no pagination.
+`lastMessage` is the very `Message` the thread serves, same id, so a client
+reads a thread only when its last id changed instead of reading every thread.
+Closes the BFF debt of having no list (`AURAT-0009`). Additive: v0.36.0
+clients never call it.
 
 `v0.36.0` adds **ad attribution on the web** (`AURAI-0015` §4, §10; BFF
 `AURAT-0227`, web `AURAT-0228`): the cookie-banner choice `AdConsent`
