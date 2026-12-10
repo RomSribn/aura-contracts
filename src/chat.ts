@@ -470,6 +470,45 @@ export const HistoryResponse = z.object({
 export type HistoryResponse = z.infer<typeof HistoryResponse>;
 
 /**
+ * One row of `GET /v1/conversations` (`AURAT-0236`, web `AURAT-0237`): a
+ * conversation of the signed-in person that has at least one message they can
+ * see — one per advisor (`AURAD-0003`).
+ *
+ * `lastMessage` is the newest message that is not deleted, and it is EXACTLY
+ * the `Message` the thread (`GET /v1/advisors/:advisorId/messages`) serves for
+ * it: the same id, the same attachments, `spread`, `sessionInvite`, `marker`
+ * and `translation`. That is the point of the list — a client compares
+ * `lastMessage.id` with the newest id it holds for the thread and reads the
+ * thread (`?after=`) only when they differ, instead of reading every thread.
+ *
+ * A conversation without a visible message — opened with "Chat" and never
+ * written to, or with every message deleted — is not in the list. So a thread
+ * the client holds with messages, whose advisor is missing here, had them all
+ * deleted. What the list cannot show: a deletion or a translation of a message
+ * that is NOT the last one; the socket and the thread's own catch-up
+ * (`deletedFrom`, `translatedFrom`) carry those, as before.
+ *
+ * The list may name an advisor the catalog no longer shows; skip it.
+ */
+export const ConversationSummary = z.object({
+  advisorId: AdvisorId,
+  lastMessage: Message,
+});
+export type ConversationSummary = z.infer<typeof ConversationSummary>;
+
+/**
+ * Response of `GET /v1/conversations[?lang=]` (`AURAT-0236`) — signed-in only,
+ * no pagination: there are never more conversations than advisors. Freshest
+ * first, by `lastMessage.createdAt` descending. `lang` does to `lastMessage`
+ * what it does to a page of the thread — it names the card of a closed spread.
+ * No unread counts: those stay the client's.
+ */
+export const ConversationsResponse = z.object({
+  conversations: z.array(ConversationSummary),
+});
+export type ConversationsResponse = z.infer<typeof ConversationsResponse>;
+
+/**
  * Server → app WebSocket events (`/ws?token=<Firebase ID token>`).
  * `message.new` (AURAT-0005), `session.updated` (AURAT-0008),
  * `message.deleted` (AURAF-0018, v0.22.0) and `message.translated`
