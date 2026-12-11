@@ -17,7 +17,7 @@ server refuses a season by them, the clients draw by them (see `v0.27.0`).
 |---|---|---|
 | `money` | `Currency` (USD) | AURAD-0002 |
 | `advisor` | `AdvisorId`, `Advisor`, `AdvisorReview`, `AdvisorCategory`, `AdvisorsResponse` | AURAD-0001, AURAT-0013, AURAF-0014 |
-| `chat` | `Message`, `MessageDirection` (`user`/`advisor`/`system`), `MESSAGE_MARKERS`, `MessageTranslation`, `MessageTranslationUpdate`, `SendMessageRequest`, `HistoryQuery`/`HistoryResponse`, `ConversationSummary`/`ConversationsResponse`, `WsServerEvent`, `MessagePushData` | AURAI-0002, AURAD-0001/0003, AURAF-0018, AURAF-0023, AURAF-0024, AURAT-0236 |
+| `chat` | `Message`, `MessageDirection` (`user`/`advisor`/`system`), `MESSAGE_MARKERS`, `MessageTranslation`, `MessageTranslationUpdate`, `SendMessageRequest`, `HistoryQuery`/`HistoryResponse`, `ConversationSummary`/`ConversationsResponse`, `WsServerEvent`, `MessagePushData`, `AnnouncementPushData`, `PUSH_TAP_ACTIONS` | AURAI-0002, AURAD-0001/0003, AURAF-0018, AURAF-0023, AURAF-0024, AURAT-0236, AURAT-0243 |
 | `chat-settings` | `ChatSettings`, `ChatConsent`, `CHAT_CONSENT_VERSION`, `ChatSettingsPatchRequest`, `ChatSettingsRefusalCode` | AURAF-0024, AURAI-0012 |
 | `device` | `DeviceToken`, `RegisterDeviceRequest`, `APP_PLATFORM_HEADER`, `AppPlatform` | AURAF-0007-002, AURAT-0241 |
 | `session` | `Session`, `SessionStatus`, `SessionFinishReason`, `SessionPricing`, `SessionInvite`, book/extend/finish/active requests + responses, `SessionResponse`, `SessionPriceDiscount`, `SESSION_DISCOUNT_KINDS`, `SESSION_PRICE_CHANGED` | AURAD-0002, AURAT-0008, AURAF-0013, AURAF-0020 |
@@ -43,6 +43,14 @@ floats. Session and wallet shapes were aligned to the as-built BFF in
 `WsServerEvent` are forward contracts the BFF starts emitting in `AURAT-0009`;
 the chat-translation shapes of `v0.31.0` are forward contracts too, until the
 BFF's chat-settings and translation pipeline ship (`AURAF-0024`).
+
+`v0.39.0` adds the **tap data of a written push** (BFF `AURAT-0243`):
+`AnnouncementPushData` — the FCM `data` of a push with a visible title and
+text, written in Firebase Console or to one person from the BFF's back office
+— and `PUSH_TAP_ACTIONS` (`rate`, `daily-card`, `promo` + `code`), or
+`advisorId` for a thread. The values are the ones the app already reads, so
+nothing changes for it; every variant is strict, so a mistyped key does not
+pass as "just open the app". Additive.
 
 `v0.38.0` adds the **app platform header** (BFF `AURAT-0241`, app `AURAT-0242`):
 the app sends `X-Aura-Platform: android | ios` (`APP_PLATFORM_HEADER`,

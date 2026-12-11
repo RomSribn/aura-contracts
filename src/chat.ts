@@ -577,3 +577,37 @@ export const MessagePushData = z.object({
   advisorId: AdvisorId,
 });
 export type MessagePushData = z.infer<typeof MessagePushData>;
+
+/**
+ * `data.action` of a push a person wrote — in Firebase Console, or to one
+ * person from the BFF's back office (AURAT-0139, AURAT-0243): where its tap
+ * leads. The values are the ones the app already reads
+ * (`features/push/config/constants.ts`). `rate` opens Aura's store page,
+ * `daily-card` today's card, `promo` the promo-code sheet with `code`.
+ */
+export const PUSH_TAP_ACTIONS = {
+  rate: 'rate',
+  dailyCard: 'daily-card',
+  promo: 'promo',
+} as const;
+export type PushTapAction = (typeof PUSH_TAP_ACTIONS)[keyof typeof PUSH_TAP_ACTIONS];
+
+/**
+ * FCM `data` of such a push — it travels with a visible `notification`
+ * (title and text), unlike `MessagePushData`, and carries no `type`, so the
+ * app never takes it for a `message.new` ping. At most one destination:
+ * `advisorId` opens that advisor's thread; an `action` as above; nothing —
+ * just open the app.
+ *
+ * Every variant is `.strict()`: a mistyped or extra key (`{ action: 'bogus' }`,
+ * `{ advisorId, action }`) is refused instead of passing, stripped, as "just
+ * open the app".
+ */
+export const AnnouncementPushData = z.union([
+  z.object({}).strict(),
+  z.object({ advisorId: AdvisorId }).strict(),
+  z.object({ action: z.literal(PUSH_TAP_ACTIONS.dailyCard) }).strict(),
+  z.object({ action: z.literal(PUSH_TAP_ACTIONS.rate) }).strict(),
+  z.object({ action: z.literal(PUSH_TAP_ACTIONS.promo), code: z.string().min(1).max(64) }).strict(),
+]);
+export type AnnouncementPushData = z.infer<typeof AnnouncementPushData>;
