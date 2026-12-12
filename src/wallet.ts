@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { WalletLoyalty } from './loyalty';
 import { Currency } from './money';
 
 /**
@@ -43,6 +44,11 @@ export const WalletResponse = z.object({
    * absent means no offer to show.
    */
   firstSessionOffer: FirstSessionOffer.optional(),
+  /**
+   * The moon level (`v0.40.0`, `AURAF-0025`). Absent from older servers and
+   * while the program is not launched — absent means show nothing.
+   */
+  loyalty: WalletLoyalty.optional(),
 });
 export type WalletResponse = z.infer<typeof WalletResponse>;
 
