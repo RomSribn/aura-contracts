@@ -182,6 +182,15 @@ export const ExtendSessionRequest = z.object({
    * without comparing it.
    */
   consent: ExtensionConsent.optional(),
+  /**
+   * What the client showed the extension would cost
+   * (`GET /v1/sessions/:sessionId/extension-pricing`, `v0.40.0`). When sent and
+   * the price decided in the extension's transaction differs — the level, a
+   * campaign or the extension's number changed in between — nothing is
+   * charged and the answer is 409 `SESSION_PRICE_CHANGED`. Absent, the
+   * server's price is charged. A replay is answered before it is compared.
+   */
+  expectedCostMinor: z.number().int().nonnegative().optional(),
 });
 export type ExtendSessionRequest = z.infer<typeof ExtendSessionRequest>;
 
@@ -316,9 +325,11 @@ export type AvailabilityResponse = z.infer<typeof AvailabilityResponse>;
 /**
  * Which discount a priced block carries (`AURAT-0147`). `pct` is the label's
  * figure; the money is `creditMinor`. `label` is the campaign's ("Winter
- * sale"), `null` for the first-session offer, whose wording the client owns.
+ * sale"), `null` for the first-session offer and the moon level, whose wording
+ * the client owns. `loyalty` (`v0.40.0`, `AURAF-0025`) — the moon level, named
+ * by `loyaltyLevel`.
  */
-export const SESSION_DISCOUNT_KINDS = ['first_session', 'campaign'] as const;
+export const SESSION_DISCOUNT_KINDS = ['first_session', 'campaign', 'loyalty'] as const;
 export type SessionDiscountKind = (typeof SESSION_DISCOUNT_KINDS)[number];
 
 export const SessionPriceDiscount = z.object({
@@ -336,8 +347,20 @@ export const SessionPriceDiscount = z.object({
   label: z.string().min(1).nullable(),
   /** The language `label` is written in; `en` when absent (older than `v0.30.0`) or `label` is null. */
   labelLanguage: z.string().min(1).default('en'),
+  /**
+   * With `kind: 'loyalty'` (`v0.40.0`): the moon level that gave it, 1–8 —
+   * `LOYALTY_LEVEL_KEYS[loyaltyLevel − 1]`. Absent for other kinds.
+   */
+  loyaltyLevel: z.number().int().min(1).optional(),
 });
 export type SessionPriceDiscount = z.infer<typeof SessionPriceDiscount>;
+
+/** The extension ladder's share of an extension's price (`AURAD-0027`). */
+export const ExtensionDiscount = z.object({
+  ordinal: z.number().int().min(1),
+  pct: z.number().int().min(1).max(25),
+});
+export type ExtensionDiscount = z.infer<typeof ExtensionDiscount>;
 
 /**
  * Response of `GET /v1/advisors/:advisorId/sessions/pricing` — display-only
@@ -348,6 +371,11 @@ export type SessionPriceDiscount = z.infer<typeof SessionPriceDiscount>;
  * The breakdown is per duration so the app never derives one block's total from
  * another's: the first-session discount rounds per block (`AURAF-0017`), and the
  * figures here are the ones the debit uses.
+ *
+ * Also the response of `GET /v1/sessions/:sessionId/extension-pricing`
+ * (`v0.40.0`): the same shape for the next extension of that running session —
+ * no first-session offer, the extension ladder in `extensionDiscount` and
+ * `extensionLadderPct`, and exactly what `extend` will debit.
  */
 export const SessionPricing = z.object({
   priceMinorPerMinute: z.number().int().positive(),
@@ -371,8 +399,26 @@ export const SessionPricing = z.object({
        * from a server older than v0.27.0, where any discount is the offer.
        */
       discount: SessionPriceDiscount.nullable().optional(),
+      /**
+       * Only in `GET /v1/sessions/:sessionId/extension-pricing` (`v0.40.0`,
+       * `AURAD-0027`): the extension ladder's share of this extension. It adds
+       * to `discount` (the bigger of the level and a campaign) — the one place
+       * discounts stack — up to 50% together. `ordinal` is this extension's
+       * number in the session; `pct` is how much the ladder added to the base
+       * after the cap — below the cap it equals the ladder's step. Null when
+       * the ladder added nothing (off, or a campaign already at 50% or more).
+       * `creditMinor` / `costMinor` are the totals.
+       */
+      extensionDiscount: ExtensionDiscount.nullable().optional(),
     }),
   ),
+  /**
+   * Only in `extension-pricing` (`v0.40.0`): the ladder's steps in order of
+   * extensions — from the last step on, the last one applies. Null while the
+   * ladder is off. The current cell is `extensionDiscount.ordinal`; clients
+   * draw the ladder from this and never keep their own copy.
+   */
+  extensionLadderPct: z.array(z.number().int().min(1).max(100)).nullable().optional(),
 });
 export type SessionPricing = z.infer<typeof SessionPricing>;
 

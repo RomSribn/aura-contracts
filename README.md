@@ -44,6 +44,16 @@ floats. Session and wallet shapes were aligned to the as-built BFF in
 the chat-translation shapes of `v0.31.0` are forward contracts too, until the
 BFF's chat-settings and translation pipeline ship (`AURAF-0024`).
 
+`v0.40.0` adds **moon levels and the extension ladder** (BFF `AURAT-0248`,
+`AURAF-0025`, `AURAD-0027`): `WalletResponse.loyalty` (`WalletLoyalty` — level,
+key, discount, topped up in 30 days, next level, the wane forecast `stepDowns`,
+`remindersAllowed`, `reachedAt`, spent in 30 days), `LOYALTY_LEVEL_KEYS`, the
+discount kind `loyalty` with `loyaltyLevel`, the extension's own price
+(`extensionDiscount`, `extensionLadderPct` in `SessionPricing` from
+`GET /v1/sessions/:sessionId/extension-pricing`), an optional
+`expectedCostMinor` on `ExtendSessionRequest`, and the silent Android ping
+`WalletChangedPushData` with its encoder `toWalletChangedPushWire`. Additive.
+
 `v0.39.0` adds the **tap data of a written push** (BFF `AURAT-0243`):
 `AnnouncementPushData` — the FCM `data` of a push with a visible title and
 text, written in Firebase Console or to one person from the BFF's back office

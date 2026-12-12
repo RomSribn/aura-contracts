@@ -8,6 +8,7 @@ export * from './consent';
 export * from './ad-attribution';
 export * from './session';
 export * from './wallet';
+export * from './loyalty';
 export * from './card-top-up';
 export * from './envelope';
 export * from './profile';
