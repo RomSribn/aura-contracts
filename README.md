@@ -44,6 +44,13 @@ floats. Session and wallet shapes were aligned to the as-built BFF in
 the chat-translation shapes of `v0.31.0` are forward contracts too, until the
 BFF's chat-settings and translation pipeline ship (`AURAF-0024`).
 
+`v0.41.0` adds **the whole moon ladder and a session's discount kind** (BFF
+`AURAT-0254`, `AURAF-0025`): `WalletLoyalty.levels` (every level with its
+threshold and percentage, schema `LoyaltyLevel`; `LoyaltyNextLevel` is the same
+shape), `Session.discountKind` (the discount the booking took, or null; absent
+from an older server), and the corrected doc of `WalletLoyalty.stepDownAt` —
+null also when the forecast stops at a rise. Additive.
+
 `v0.40.0` adds **moon levels and the extension ladder** (BFF `AURAT-0248`,
 `AURAF-0025`, `AURAD-0027`): `WalletResponse.loyalty` (`WalletLoyalty` — level,
 key, discount, topped up in 30 days, next level, the wane forecast `stepDowns`,

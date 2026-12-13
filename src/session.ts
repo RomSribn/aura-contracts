@@ -88,6 +88,20 @@ export const Session = z.object({
    * server that predates `v0.24.0` still satisfies the schema.
    */
   question: z.string().nullable().default(null),
+  /**
+   * Which discount the **booking** took (`v0.41.0`, `AURAF-0025`): one of
+   * `SESSION_DISCOUNT_KINDS` today, a plain string as in
+   * `SessionPriceDiscount.kind`, so that a kind added later cannot break
+   * parsing in a released client. Null — booked with no discount. Extensions
+   * keep it (the extension ladder is not a booking's kind). A cancelled
+   * session keeps it too, even when a full refund gave the first-session offer
+   * back — whether the offer is available again is
+   * `WalletResponse.firstSessionOffer`.
+   *
+   * Absent from a server older than `v0.41.0` — deliberately no default, so
+   * that "unknown" stays apart from "no discount".
+   */
+  discountKind: z.string().min(1).nullable().optional(),
 });
 export type Session = z.infer<typeof Session>;
 
