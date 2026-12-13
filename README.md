@@ -44,6 +44,15 @@ floats. Session and wallet shapes were aligned to the as-built BFF in
 the chat-translation shapes of `v0.31.0` are forward contracts too, until the
 BFF's chat-settings and translation pipeline ship (`AURAF-0024`).
 
+`v0.42.0` makes **`expectedCostMinor` a ceiling** (BFF `AURAT-0257`): on
+`BookSessionRequest` and `ExtendSessionRequest` it is the most the client agreed
+to pay. Only a price **above** it is 409 `SESSION_PRICE_CHANGED`, nothing
+charged; a lower one — a top-up made for this booking lifted the moon level —
+is charged as it is, and the response (`session.costMinor`,
+`session.discountKind`, `balanceMinor`) says what was. After a booking or an
+extension, show the response, not the quote. No schema changes — clients built
+against `v0.41.0` work as they are. Documentation only.
+
 `v0.41.0` adds **the whole moon ladder and a session's discount kind** (BFF
 `AURAT-0254`, `AURAF-0025`): `WalletLoyalty.levels` (every level with its
 threshold and percentage, schema `LoyaltyLevel`; `LoyaltyNextLevel` is the same
@@ -222,8 +231,9 @@ change only through a new minor version. `SessionPricing.blocks[].discount`
 `SESSION_DISCOUNT_KINDS`) says whose discount `creditMinor` is: the server
 takes the bigger of the first-session offer and a campaign, never both, a tie
 going to the campaign. `BookSessionRequest.expectedCostMinor` (optional) is the
-price the client showed; if the booking's own price differs, nothing is charged
-and the answer is 409 with `code` `SESSION_PRICE_CHANGED` (`session_price_changed`). Additive only.
+price the client showed; if the booking's own price is above it, nothing is
+charged and the answer is 409 with `code` `SESSION_PRICE_CHANGED`
+(`session_price_changed`) — a lower one is charged since `v0.42.0`. Additive only.
 
 `v0.26.0` documents **public promo codes** (`AURAF-0022`; BFF `AURAT-0146`):
 one code an operator names for a campaign (`WINTER5`), redeemed once by every

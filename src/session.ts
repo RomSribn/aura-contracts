@@ -146,10 +146,14 @@ export const BookSessionRequest = z
     question: z.string().trim().max(250).optional(),
     /**
      * What the client showed it would cost (`SessionPricing.blocks[].costMinor`,
-     * `AURAT-0147`). When sent and the price decided in the booking's
-     * transaction differs — a campaign started, ended or was switched off in
-     * between — nothing is charged and the answer is 409 with
-     * `code: SESSION_PRICE_CHANGED`: re-read the price and show it. Absent, the
+     * `AURAT-0147`) — the most it agreed to pay (`v0.42.0`, `AURAT-0257`). When
+     * the price decided in the booking's transaction is **above** it — a
+     * campaign ended or was switched off in between — nothing is charged and the
+     * answer is 409 with `code: SESSION_PRICE_CHANGED`: re-read the price and
+     * show it. A **lower** price — a top-up made for this booking lifted the
+     * moon level, a campaign started — is charged as it is: after success show
+     * what the response says was charged (`session.costMinor`,
+     * `session.discountKind`, `balanceMinor`), not the quote. Absent, the
      * server's price is charged as before.
      */
     expectedCostMinor: z.number().int().nonnegative().optional(),
@@ -173,7 +177,10 @@ export const BookSessionRequest = z
   );
 export type BookSessionRequest = z.infer<typeof BookSessionRequest>;
 
-/** `ApiError.code` of the 409 when `expectedCostMinor` no longer holds. */
+/**
+ * `ApiError.code` of the 409 when the price went up above `expectedCostMinor`
+ * (booking or extension); a lower price is never refused (`v0.42.0`).
+ */
 export const SESSION_PRICE_CHANGED = 'session_price_changed';
 
 /**
@@ -198,11 +205,14 @@ export const ExtendSessionRequest = z.object({
   consent: ExtensionConsent.optional(),
   /**
    * What the client showed the extension would cost
-   * (`GET /v1/sessions/:sessionId/extension-pricing`, `v0.40.0`). When sent and
-   * the price decided in the extension's transaction differs — the level, a
-   * campaign or the extension's number changed in between — nothing is
-   * charged and the answer is 409 `SESSION_PRICE_CHANGED`. Absent, the
-   * server's price is charged. A replay is answered before it is compared.
+   * (`GET /v1/sessions/:sessionId/extension-pricing`, `v0.40.0`) — the most it
+   * agreed to pay (`v0.42.0`). When the price decided in the extension's
+   * transaction is **above** it — the level fell, a campaign ended, the
+   * extension's number moved on — nothing is charged and the answer is 409
+   * `SESSION_PRICE_CHANGED`. A **lower** price is charged as it is: after
+   * success show the response (`session`, `balanceMinor`), not the quote.
+   * Absent, the server's price is charged. A replay is answered before it is
+   * compared.
    */
   expectedCostMinor: z.number().int().nonnegative().optional(),
 });
