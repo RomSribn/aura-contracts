@@ -45,15 +45,19 @@ export const LoyaltyStepDown = z.object({
 });
 export type LoyaltyStepDown = z.infer<typeof LoyaltyStepDown>;
 
-/** The level above the current one — for "$N more to First Quarter". */
-export const LoyaltyNextLevel = z.object({
+/** One level of the ladder, 1 to the top — `WalletLoyalty.levels` and `next`. */
+export const LoyaltyLevel = z.object({
   level: z.number().int().min(1),
   key: z.string().min(1),
   /** Topped up in the last 30 days that reaches it; the gap is `thresholdMinor − paid30dMinor`. */
   thresholdMinor: z.number().int().positive(),
   pct: z.number().int().min(1).max(100),
 });
-export type LoyaltyNextLevel = z.infer<typeof LoyaltyNextLevel>;
+export type LoyaltyLevel = z.infer<typeof LoyaltyLevel>;
+
+/** The level above the current one — for "$N more to First Quarter". */
+export const LoyaltyNextLevel = LoyaltyLevel;
+export type LoyaltyNextLevel = LoyaltyLevel;
 
 /**
  * `WalletResponse.loyalty` (`v0.40.0`). Absent while the program is not
@@ -71,12 +75,24 @@ export const WalletLoyalty = z.object({
   /** Null at the top level. */
   next: LoyaltyNextLevel.nullable(),
   /**
+   * Every level, 1 to the top, by ascending `level`; level 0 is not listed.
+   * The same table that computes the level, so a client draws the ladder from
+   * this alone and keeps no copy of its own (`v0.41.0`). Absent from an older
+   * server.
+   */
+  levels: z.array(LoyaltyLevel).optional(),
+  /**
    * ISO 8601 — when the level steps down **if no new top-up comes**: a
-   * forecast, set whenever the level is above 0, also while the 30-day sum
-   * still holds it. Null only at level 0. Equal to `stepDowns[0].at`.
+   * forecast, set while the level is above 0, also while the 30-day sum still
+   * holds it. Equal to `stepDowns[0].at`; null when `stepDowns` is empty — at
+   * level 0, and in the rare case the forecast stops at a rise (a refund with
+   * no linked top-up leaving the window).
    */
   stepDownAt: z.string().nullable(),
-  /** The same forecast, every step down to zero; empty at level 0. */
+  /**
+   * The same forecast, every step down to zero — or up to a rise, where it
+   * stops (see `stepDownAt`); empty at level 0.
+   */
   stepDowns: z.array(LoyaltyStepDown),
   /**
    * False when the person objected to offers (`AURAT-0243`): the app then
