@@ -93,6 +93,19 @@ export const CardTopUpRequest = z.object({
    */
   termsConsent: TermsConsent.optional(),
   /**
+   * The Terms were accepted in the sheet of this free trial (`v0.45.0`,
+   * `AURAT-0273`, `BookSessionRequest.termsConsent`) — sent **instead of**
+   * `termsConsent` with an attempt that pays for an extension of that trial.
+   * Taken while that trial — the person's own, carrying that consent — runs
+   * with its countdown started. Before the advisor's first reply it is 409
+   * `TRIAL_NOT_STARTED`: no extension is sold yet, so no money comes in for one.
+   * Any other session (ended, not a trial, someone else's, no consent) does not
+   * count: the attempt is judged as if the field had not come (400
+   * `consent_required` while the server collects the Terms consent itself).
+   * `termsConsent`, when sent too, wins.
+   */
+  termsConsentSessionId: z.string().min(1).max(64).optional(),
+  /**
    * The cookie-banner choice and where the person came from (`v0.36.0`,
    * `AURAT-0227`, `AURAT-0228`) — sent with every new attempt once a choice
    * has been made. Counted for a new attempt only. **Never a `400` because of

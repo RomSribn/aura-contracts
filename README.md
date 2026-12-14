@@ -44,6 +44,28 @@ floats. Session and wallet shapes were aligned to the as-built BFF in
 the chat-translation shapes of `v0.31.0` are forward contracts too, until the
 BFF's chat-settings and translation pipeline ship (`AURAF-0024`).
 
+`v0.45.0` adds **the free trial** (BFF `AURAT-0274`, spec `AURAT-0273`):
+the first minutes of a session free, once, for someone who never paid, counted
+from the advisor's first reply. `SessionTrial` on `Session.trial`
+(`{ minutes, clockStartedAt, outcome }`, null for a paid session): while
+`clockStartedAt` is null the session waits and `endsAt` is the waiting limit,
+not an end to count down to; `outcome` is one of `SESSION_TRIAL_OUTCOMES`
+(`used`, `unanswered` — given back, `no_show`) as a plain string.
+`BookSessionRequest.trial: true` books it (minutes from the trial's block,
+nothing charged) with an optional `termsConsent`, only on a trial;
+`SessionPricingQuery` (`?trial=1`) puts the trial's block first, flagged
+`trial: true`, with `discount.kind` `'trial'` (`SESSION_DISCOUNT_KINDS`);
+`WalletResponse.trial` (`FreeTrial { active, minutes }`) is absent while the
+trial is off. `CardTopUpRequest.termsConsentSessionId` lets the card payment
+for a trial's extension lean on the Terms accepted in its sheet. New 409 codes:
+`TRIAL_UNAVAILABLE` (booking a trial the person cannot have) and
+`TRIAL_NOT_STARTED` (extending, or paying by card for, a trial before the
+advisor's first reply). `MESSAGE_MARKERS` gains `trial_unanswered`, written
+instead of `session_finished` when a trial closes unanswered. Additive: the
+strict enums (`SessionStatus`, `SessionFinishReason`) are untouched, and a
+client built against `v0.44.0` reads a trial as a session it does not know
+more about.
+
 `v0.44.0` adds **the guest's card of the day** (BFF `AURAT-0272`, web quiz
 `AURAT-0238`): `GuestDailyCardResponse` — `GET /v1/tarot/daily/guest?tz=`,
 public, records nothing, `{ card, localDate, claim }` — and
