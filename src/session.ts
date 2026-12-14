@@ -73,8 +73,9 @@ export const Session = z.object({
   startedAt: z.string().nullable(),
   /**
    * ISO 8601; moves forward on extend. The app derives its countdown and the
-   * near-end "extend" prompt locally from this — there is no server warning.
-   * While `SCHEDULED` this is the planned end (`startsAt` + `bookedMinutes`).
+   * near-end "extend" prompt locally from this. The one server warning is the
+   * Android push `SessionEndingPushData`, `SESSION_ENDING_LEAD_SECONDS` before
+   * it. While `SCHEDULED` this is the planned end (`startsAt` + `bookedMinutes`).
    */
   endsAt: z.string(),
   finishedAt: z.string().nullable(),
@@ -472,3 +473,49 @@ export type SessionPricing = z.infer<typeof SessionPricing>;
  */
 export const SessionInvite = z.object({});
 export type SessionInvite = z.infer<typeof SessionInvite>;
+
+/**
+ * How long before a paid session's end it "ends soon" (`AURAT-0264`,
+ * `AURAT-0268`): the app's alert and extend prompt, and the BFF's
+ * `session.ending` push. One number for both sides.
+ */
+export const SESSION_ENDING_LEAD_SECONDS = 120;
+
+/**
+ * FCM `data` of the "your paid session ends soon" push (`AURAT-0268`) —
+ * Android only, high priority, data-only: no `notification`, the app shows it
+ * as its own alert in the person's language (`AURAT-0264`, id
+ * `session-<sessionId>`). iOS gets none: its local alert is not delayed.
+ *
+ * The BFF sends it `SESSION_ENDING_LEAD_SECONDS` before `endsAt` of an
+ * `ACTIVE` session, and only while that session is still running with this
+ * very `endsAt` — an extension moves the push with the end, an early end or
+ * the end itself cancels it. Its FCM time-to-live runs out at `endsAt`; one
+ * that still arrives late is the app's to drop by `endsAt`.
+ *
+ * `sessionId` is a value the server made, so it is `z.string()` like
+ * `Session.id`, not the stricter `SessionId` meant for input.
+ * A client built before this push drops it as an unknown `type`.
+ */
+export const SessionEndingPushData = z.object({
+  type: z.literal('session.ending'),
+  advisorId: AdvisorId,
+  sessionId: z.string().min(1),
+  /** ISO 8601 — the session's end as of the push, the server's clock. */
+  endsAt: z.string().datetime({ offset: true }),
+});
+export type SessionEndingPushData = z.infer<typeof SessionEndingPushData>;
+
+/** Builds the FCM `data` of the push — the one encoding both sides share. */
+export function toSessionEndingPushWire(input: {
+  advisorId: string;
+  sessionId: string;
+  endsAt: string;
+}): SessionEndingPushData {
+  return {
+    type: 'session.ending',
+    advisorId: input.advisorId,
+    sessionId: input.sessionId,
+    endsAt: input.endsAt,
+  };
+}
