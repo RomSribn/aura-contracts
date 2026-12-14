@@ -99,6 +99,53 @@ export const MarkDailyCardDrawnRequest = z.object({
 });
 export type MarkDailyCardDrawnRequest = z.infer<typeof MarkDailyCardDrawnRequest>;
 
+// --- A guest's card of the day (the web quiz, AURAT-0238 / AURAT-0272) ---
+
+/**
+ * A guest's card of the day, sealed by the BFF: which card, which day, and
+ * until when it can be claimed. **Opaque to clients** — kept as received, sent
+ * back as received, never parsed: its form is the server's business and may
+ * change without a contract version.
+ */
+export const DailyCardClaim = z.string().min(1).max(512);
+export type DailyCardClaim = z.infer<typeof DailyCardClaim>;
+
+/**
+ * Response of `GET /v1/tarot/daily/guest?tz=` — a card of the day for someone
+ * who has not signed in (the web quiz). Public, with its own per-address limit.
+ *
+ * **Nothing is recorded**: the same guest asking again gets another card, so a
+ * client keeps this answer for as long as it shows it. `localDate` is the
+ * server's "today" in `tz`, decided exactly as for `DailyCardResponse` — the
+ * client never names the day.
+ *
+ * `claim` makes this card the person's card of `localDate` once they sign in
+ * (`POST /v1/tarot/daily/claim`), until that day ends in `tz`.
+ *
+ * A server without the feature switched on answers the route 404; a client
+ * treats that as "no guest card" and goes on without one.
+ */
+export const GuestDailyCardResponse = z.object({
+  card: TarotCard,
+  localDate: LocalDate,
+  claim: DailyCardClaim,
+});
+export type GuestDailyCardResponse = z.infer<typeof GuestDailyCardResponse>;
+
+/**
+ * Body of `POST /v1/tarot/daily/claim` — signed in, attach the guest's card.
+ *
+ * Answered with `DailyCardResponse`: the claimed card with `drawn: true` (the
+ * guest has already turned it over), or — when the person already has a card
+ * for that day, from the app or an earlier claim — theirs, unchanged. The
+ * client tells the two apart by `card.id`. A claim that is malformed, forged or
+ * past its day is a 400; the client then simply shows the day's own card.
+ */
+export const ClaimDailyCardRequest = z.object({
+  claim: DailyCardClaim,
+});
+export type ClaimDailyCardRequest = z.infer<typeof ClaimDailyCardRequest>;
+
 // --- The spread a chatter lays out in the thread (AURAF-0012) ---
 
 /**

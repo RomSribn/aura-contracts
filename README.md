@@ -27,7 +27,7 @@ server refuses a season by them, the clients draw by them (see `v0.27.0`).
 | `ad-attribution` | `AdAttribution`, `AdConsent`, `AdConsentDecision`, `AdConsentVersion`, `AdFirstTouch`, `AdFbc`, `AdFbp`, `AdAttributionResponse`, `AD_CONSENT_VERSIONS`, `AD_CONSENT_TEXTS` | AURAI-0015, AURAT-0227, AURAT-0228 |
 | `envelope` | `ApiError` | AURAI-0002 |
 | `profile` | `ProfileResponse` (+ `chat`), `ProfilePatchRequest`, `Email`, `BirthDate` | AURAF-0015, AURAT-0063, AURAF-0024 |
-| `tarot` | `TarotCard`, `TarotCardId`, `LocalDate`, `DailyCardQuery`, `DailyCardResponse`, `MarkDailyCardDrawnRequest` | AURAD-0012, AURAT-0049 |
+| `tarot` | `TarotCard`, `TarotCardId`, `LocalDate`, `DailyCardQuery`, `DailyCardResponse`, `MarkDailyCardDrawnRequest`, `DailyCardClaim`, `GuestDailyCardResponse`, `ClaimDailyCardRequest` | AURAD-0012, AURAT-0049, AURAT-0272 |
 | `account` | `AccountDeletionRefusalCode`, `ACCOUNT_DELETED` | AURAT-0042 |
 | `promo` | `RedeemPromoCodeRequest`, `RedeemPromoCodeResponse`, `PromoCodeRefusalCode` | AURAF-0021, AURAT-0143, AURAF-0022, AURAT-0146 |
 | `app-config` | `AppConfigResponse`, `AppConfigSeason`, `AppConfigPromo`, `AppConfigDiscount`, `AppConfigDisabledLanguages`, `SeasonPalette`, `HexColor`, `HEX_COLOR_PATTERN`, `SEASON_TOKENS`, `SEASON_EFFECTS` | AURAF-0022, AURAT-0147, AURAT-0150, AURAF-0023 |
@@ -43,6 +43,14 @@ floats. Session and wallet shapes were aligned to the as-built BFF in
 `WsServerEvent` are forward contracts the BFF starts emitting in `AURAT-0009`;
 the chat-translation shapes of `v0.31.0` are forward contracts too, until the
 BFF's chat-settings and translation pipeline ship (`AURAF-0024`).
+
+`v0.44.0` adds **the guest's card of the day** (BFF `AURAT-0272`, web quiz
+`AURAT-0238`): `GuestDailyCardResponse` — `GET /v1/tarot/daily/guest?tz=`,
+public, records nothing, `{ card, localDate, claim }` — and
+`ClaimDailyCardRequest` — `POST /v1/tarot/daily/claim { claim }` after sign-in,
+answered with `DailyCardResponse`: the claimed card already drawn, or the
+person's own card of that day if they have one. `DailyCardClaim` is opaque to
+clients. Additive: nothing existing changes.
 
 `v0.43.0` adds **the "session ends soon" push** (BFF `AURAT-0268`):
 `SessionEndingPushData` — FCM `data` `{ type: 'session.ending', advisorId,
