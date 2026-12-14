@@ -24,6 +24,19 @@ export const FirstSessionOffer = z.object({
 });
 export type FirstSessionOffer = z.infer<typeof FirstSessionOffer>;
 
+/**
+ * The free trial (`v0.45.0`, `AURAT-0273`): `minutes` free, counted from the
+ * advisor's first reply. `active` is the server's answer, never derived
+ * app-side: true while this person can book it — never paid for a session,
+ * never had a trial (one that went unanswered or was cancelled is given back),
+ * none booked now. Book it from the pricing block with `trial: true`.
+ */
+export const FreeTrial = z.object({
+  active: z.boolean(),
+  minutes: z.number().int().positive(),
+});
+export type FreeTrial = z.infer<typeof FreeTrial>;
+
 export const WalletResponse = z.object({
   balanceMinor: z.number().int(),
   currency: Currency,
@@ -49,6 +62,11 @@ export const WalletResponse = z.object({
    * while the program is not launched — absent means show nothing.
    */
   loyalty: WalletLoyalty.optional(),
+  /**
+   * The free trial (`v0.45.0`). Absent from older servers and while the trial
+   * is switched off — absent means no trial to show.
+   */
+  trial: FreeTrial.optional(),
 });
 export type WalletResponse = z.infer<typeof WalletResponse>;
 

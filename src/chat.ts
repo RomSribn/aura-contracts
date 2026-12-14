@@ -24,9 +24,11 @@ export type MessageDirection = z.infer<typeof MessageDirection>;
  * draws the divider in its own language instead of matching the English text.
  * The wire carries a plain string: a marker added later must not stop an older
  * client from parsing the message — it draws `content` for a value it does not
- * know.
+ * know. `trial_unanswered` (`v0.45.0`, `AURAT-0273`) closes a free trial the
+ * advisor did not answer in time, in place of `session_finished` — an apology,
+ * and the trial is the person's again.
  */
-export const MESSAGE_MARKERS = ['session_started', 'session_finished'] as const;
+export const MESSAGE_MARKERS = ['session_started', 'session_finished', 'trial_unanswered'] as const;
 export type MessageMarker = (typeof MESSAGE_MARKERS)[number];
 
 /**

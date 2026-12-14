@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { AdvisorId } from './advisor';
-import { ExtensionConsent, SessionConsent } from './consent';
+import { ExtensionConsent, SessionConsent, TermsConsent } from './consent';
 
 /**
  * Paid session (AURAD-0009): a **scheduled** block of prepaid minutes, consumed
@@ -45,6 +45,51 @@ export type SessionStatus = z.infer<typeof SessionStatus>;
 /** How a session ended: the meter ran the block down, or the user ended early. */
 export const SessionFinishReason = z.enum(['EXHAUSTED', 'ENDED_EARLY']);
 export type SessionFinishReason = z.infer<typeof SessionFinishReason>;
+
+/**
+ * How a free trial ended (`SessionTrial.outcome`, `v0.45.0`):
+ *
+ * - `used` — the countdown ran out, or the person ended it: the trial is spent;
+ * - `unanswered` — the person wrote and the advisor did not answer in time:
+ *   the session is closed and **the trial is available again**;
+ * - `no_show` — the person never wrote: the session is closed, the trial is
+ *   spent.
+ *
+ * A plain string on the wire (`SessionTrial.outcome`), so that an outcome added
+ * later cannot break parsing in a released client.
+ */
+export const SESSION_TRIAL_OUTCOMES = ['used', 'unanswered', 'no_show'] as const;
+export type SessionTrialOutcome = (typeof SESSION_TRIAL_OUTCOMES)[number];
+
+/**
+ * A free-trial session (`v0.45.0`, `AURAT-0273`): the first minutes are free
+ * and **they count from the advisor's first reply**, not from the start.
+ *
+ * - `minutes` — the free minutes of the booking (`bookedMinutes` adds every
+ *   extension on top).
+ * - `clockStartedAt` — ISO 8601, when the advisor's first reply started the
+ *   countdown; `null` while the session waits for it. While it waits,
+ *   `Session.endsAt` is **the waiting limit**, not the end of the minutes: the
+ *   session closes there (`outcome` `unanswered` or `no_show`) unless the
+ *   advisor answers. Show "waiting for the first reply", not a countdown, and
+ *   count down from `endsAt` only once `clockStartedAt` is set — `endsAt` then
+ *   moves to the end of the minutes.
+ * - `outcome` — how it ended, one of `SESSION_TRIAL_OUTCOMES` (a plain
+ *   string); `null` until it has.
+ *
+ * The "ends soon" push (`SessionEndingPushData`) comes only once the countdown
+ * runs, and so does the extension: before it, `extend` and `extension-pricing`
+ * are 409 `TRIAL_NOT_STARTED`. `Session.status` and `finishReason` keep their values: an ended trial is
+ * `FINISHED` with `EXHAUSTED` (the time ran out) or `ENDED_EARLY` (the person
+ * ended it). The session costs nothing (`costMinor` 0 until an extension) and
+ * its `discountKind` is `'trial'`.
+ */
+export const SessionTrial = z.object({
+  minutes: z.number().int().positive(),
+  clockStartedAt: z.string().nullable(),
+  outcome: z.string().min(1).nullable(),
+});
+export type SessionTrial = z.infer<typeof SessionTrial>;
 
 export const Session = z.object({
   // Намеренно `z.string()`, а не `SessionId`: это поле ОТВЕТА, значение
@@ -103,6 +148,11 @@ export const Session = z.object({
    * that "unknown" stays apart from "no discount".
    */
   discountKind: z.string().min(1).nullable().optional(),
+  /**
+   * The free trial (`v0.45.0`, `AURAT-0273`, BFF `AURAT-0274`): `null` — not a
+   * trial; absent — a server older than `v0.45.0`. See `SessionTrial`.
+   */
+  trial: SessionTrial.nullable().optional(),
 });
 export type Session = z.infer<typeof Session>;
 
@@ -168,6 +218,25 @@ export const BookSessionRequest = z
      * like the question, the repeat's one is neither compared nor written.
      */
     consent: SessionConsent.optional(),
+    /**
+     * Book the free trial (`v0.45.0`, `AURAT-0273`): `minutes` is the trial
+     * block's (`SessionPricing.blocks[]` with `trial: true`), nothing is
+     * charged, and no `consent` is needed — there is nothing to pay or to
+     * withdraw from (one sent is still checked and kept). Slot or `startNow`
+     * as for any booking. When the server offers no trial to this person —
+     * switched off, already had, ever paid, one already booked — the answer is
+     * 409 `TRIAL_UNAVAILABLE` and nothing is booked. Only for a client that
+     * read the trial block (`?trial=1`).
+     */
+    trial: z.literal(true).optional(),
+    /**
+     * The Terms box in the trial's sheet was ticked (`v0.45.0`, `AURAT-0273`):
+     * `terms-v1`. Only with `trial: true` — on any other booking it is 400
+     * `consent_invalid`. Stored with the trial; a card payment for an extension
+     * of this session can then rely on it (`CardTopUpRequest.termsConsentSessionId`)
+     * instead of its own Terms box. Optional; a replay keeps the original.
+     */
+    termsConsent: TermsConsent.optional(),
   })
   .refine(
     request => (request.startNow === true) !== (request.startsAt !== undefined),
@@ -183,6 +252,23 @@ export type BookSessionRequest = z.infer<typeof BookSessionRequest>;
  * (booking or extension); a lower price is never refused (`v0.42.0`).
  */
 export const SESSION_PRICE_CHANGED = 'session_price_changed';
+
+/**
+ * `ApiError.code` of the 409 when a booking asks for the free trial
+ * (`BookSessionRequest.trial`) and the server offers none to this person
+ * (`v0.45.0`). Re-read the price (`?trial=1`) and the wallet's `trial`.
+ */
+export const TRIAL_UNAVAILABLE = 'trial_unavailable';
+
+/**
+ * `ApiError.code` of the 409 when a free trial is extended — or its extension
+ * priced — before the advisor's first reply started its countdown (`v0.45.0`,
+ * owner, `AURAT-0273`): nothing is sold until then, so show the extension only
+ * once `SessionTrial.clockStartedAt` is set. Also the answer to a card top-up
+ * that leans on this trial's Terms consent (`termsConsentSessionId`) too early.
+ */
+export const TRIAL_NOT_STARTED = 'trial_not_started';
+
 
 /**
  * Body of `POST /v1/sessions/:sessionId/extend` — more minutes on the session
@@ -314,7 +400,9 @@ export const AvailabilityQuery = z.object({
    * minutes and not thirty, so `available` answers a different question per
    * duration — send it, and re-read when the user changes the block.
    * Omitted, the server answers for its shortest block, which is the most
-   * permissive reading and will over-offer.
+   * permissive reading and will over-offer. The free trial's `minutes`
+   * (`v0.45.0`) answer for the trial: the window it holds while waiting for the
+   * advisor, and the trial's own booking horizon.
    */
   minutes: z.coerce.number().int().positive().optional(),
 });
@@ -352,9 +440,10 @@ export type AvailabilityResponse = z.infer<typeof AvailabilityResponse>;
  * figure; the money is `creditMinor`. `label` is the campaign's ("Winter
  * sale"), `null` for the first-session offer and the moon level, whose wording
  * the client owns. `loyalty` (`v0.40.0`, `AURAF-0025`) — the moon level, named
- * by `loyaltyLevel`.
+ * by `loyaltyLevel`. `trial` (`v0.45.0`) — the free trial's block, `pct: 100`, and
+ * `Session.discountKind` of a trial session.
  */
-export const SESSION_DISCOUNT_KINDS = ['first_session', 'campaign', 'loyalty'] as const;
+export const SESSION_DISCOUNT_KINDS = ['first_session', 'campaign', 'loyalty', 'trial'] as const;
 export type SessionDiscountKind = (typeof SESSION_DISCOUNT_KINDS)[number];
 
 export const SessionPriceDiscount = z.object({
@@ -435,6 +524,15 @@ export const SessionPricing = z.object({
        * `creditMinor` / `costMinor` are the totals.
        */
       extensionDiscount: ExtensionDiscount.nullable().optional(),
+      /**
+       * The free trial's block (`v0.45.0`, `AURAT-0273`) — sent only to a
+       * request with `?trial=1` (`SessionPricingQuery`) while this person can
+       * have the trial, and first in `blocks`. `minutes` are the free minutes,
+       * `costMinor` 0, `creditMinor` = `subtotalMinor`, `discount`
+       * `{ kind: 'trial', pct: 100 }`. Book it with `BookSessionRequest.trial`.
+       * Absent on every other block.
+       */
+      trial: z.literal(true).optional(),
     }),
   ),
   /**
@@ -446,6 +544,17 @@ export const SessionPricing = z.object({
   extensionLadderPct: z.array(z.number().int().min(1).max(100)).nullable().optional(),
 });
 export type SessionPricing = z.infer<typeof SessionPricing>;
+
+/**
+ * Query of `GET /v1/advisors/:advisorId/sessions/pricing` (`v0.45.0`), beside
+ * `lang`. `trial=1` — the client can book the free trial, so the server adds
+ * its block (`blocks[].trial`) when this person can have one. A client that
+ * does not send it never sees a $0 block.
+ */
+export const SessionPricingQuery = z.object({
+  trial: z.literal('1').optional(),
+});
+export type SessionPricingQuery = z.infer<typeof SessionPricingQuery>;
 
 /**
  * An invitation to continue the reading in a paid private session, laid out by
