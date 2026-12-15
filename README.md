@@ -9,7 +9,8 @@ Every schema is grounded in a ratified decision in the shared `aura-missus` brai
 (`AURAI-0002`, `AURAD-0001/0002/0003`, `AURAF-0007`). This package holds the
 **contract shapes only** — no business logic, no I/O. Deliberate exceptions:
 `season-contrast` and `season-copy`, pure rules both sides must agree on — the
-server refuses a season by them, the clients draw by them (see `v0.27.0`).
+server refuses a season by them, the clients draw by them (see `v0.27.0`) — and
+`zodiac`, the one table of sign boundaries (see `v0.46.0`).
 
 ## What's inside
 
@@ -20,7 +21,7 @@ server refuses a season by them, the clients draw by them (see `v0.27.0`).
 | `chat` | `Message`, `MessageDirection` (`user`/`advisor`/`system`), `MESSAGE_MARKERS`, `MessageTranslation`, `MessageTranslationUpdate`, `SendMessageRequest`, `HistoryQuery`/`HistoryResponse`, `ConversationSummary`/`ConversationsResponse`, `WsServerEvent`, `MessagePushData`, `AnnouncementPushData`, `PUSH_TAP_ACTIONS` | AURAI-0002, AURAD-0001/0003, AURAF-0018, AURAF-0023, AURAF-0024, AURAT-0236, AURAT-0243 |
 | `chat-settings` | `ChatSettings`, `ChatConsent`, `CHAT_CONSENT_VERSION`, `ChatSettingsPatchRequest`, `ChatSettingsRefusalCode` | AURAF-0024, AURAI-0012 |
 | `device` | `DeviceToken`, `RegisterDeviceRequest`, `APP_PLATFORM_HEADER`, `AppPlatform` | AURAF-0007-002, AURAT-0241 |
-| `session` | `Session`, `SessionStatus`, `SessionFinishReason`, `SessionPricing`, `SessionInvite`, book/extend/finish/active requests + responses, `SessionResponse`, `SessionPriceDiscount`, `SESSION_DISCOUNT_KINDS`, `SESSION_PRICE_CHANGED`, `SessionEndingPushData`, `toSessionEndingPushWire`, `SESSION_ENDING_LEAD_SECONDS` | AURAD-0002, AURAT-0008, AURAF-0013, AURAF-0020, AURAT-0268 |
+| `session` | `Session`, `SessionStatus`, `SessionFinishReason`, `SessionPricing`, `SessionInvite`, book/extend/finish/active requests + responses, `SessionResponse`, `SessionPriceDiscount`, `SESSION_DISCOUNT_KINDS`, `SESSION_PRICE_CHANGED`, `SessionEndingPushData`, `toSessionEndingPushWire`, `SESSION_ENDING_LEAD_SECONDS`, `SessionQuizContext`, `SESSION_QUIZ_*_MAX_LENGTH` | AURAD-0002, AURAT-0008, AURAF-0013, AURAF-0020, AURAT-0268, AURAT-0276 |
 | `wallet` | `WalletResponse`, `FirstSessionOffer`, `TopUpRequest`, `TopUpResponse`, `GooglePlayTopUpRequest`, `GooglePlayTopUpResponse`, `AppleTopUpRequest`, `AppleTopUpResponse` | AURAD-0002, AURAT-0007, AURAD-0010, AURAD-0017, AURAF-0017 |
 | `card-top-up` | `CardTopUpRequest` (+ `adAttribution`), `CardCheckoutUi`, `CardTopUpResponse`, `CardTopUpStatus`, `CardTopUpStatusResponse`, `CARD_TOP_UP_MIN_USD`, `CARD_TOP_UP_MAX_USD`, `CARD_TOP_UP_AMOUNT_INVALID`, `CARD_TOP_UP_RETURN_PATH_INVALID`, `CARD_TOP_UP_PAYMENT_CONFLICT`, `CARD_TOP_UP_TOO_MANY_STARTS` | AURAD-0023, AURAT-0207, AURAT-0208, AURAT-0211, AURAT-0212, AURAT-0213 |
 | `consent` | `SessionConsent`, `ExtensionConsent`, `TermsConsent`, `SessionConsentVersion`, `TermsConsentVersion`, `BOOKING_CONSENT_VERSIONS`, `NOW_CONSENT_VERSIONS`, `EXTENSION_CONSENT_VERSIONS`, `TERMS_CONSENT_VERSIONS`, `SESSION_CONSENT_TEXTS`, `CONSENT_REQUIRED`, `CONSENT_INVALID` | AURAD-0024, AURAT-0216, AURAT-0218 |
@@ -28,6 +29,7 @@ server refuses a season by them, the clients draw by them (see `v0.27.0`).
 | `envelope` | `ApiError` | AURAI-0002 |
 | `profile` | `ProfileResponse` (+ `chat`), `ProfilePatchRequest`, `Email`, `BirthDate` | AURAF-0015, AURAT-0063, AURAF-0024 |
 | `tarot` | `TarotCard`, `TarotCardId`, `LocalDate`, `DailyCardQuery`, `DailyCardResponse`, `MarkDailyCardDrawnRequest`, `DailyCardClaim`, `GuestDailyCardResponse`, `ClaimDailyCardRequest` | AURAD-0012, AURAT-0049, AURAT-0272 |
+| `zodiac` | `ZodiacSign`, `ZODIAC_SIGNS`, `ZODIAC_SIGN_DATES`, `ZodiacMonthDay`, `zodiacSignOf` | AURAT-0039, AURAT-0238, AURAT-0276 |
 | `account` | `AccountDeletionRefusalCode`, `ACCOUNT_DELETED` | AURAT-0042 |
 | `promo` | `RedeemPromoCodeRequest`, `RedeemPromoCodeResponse`, `PromoCodeRefusalCode` | AURAF-0021, AURAT-0143, AURAF-0022, AURAT-0146 |
 | `app-config` | `AppConfigResponse`, `AppConfigSeason`, `AppConfigPromo`, `AppConfigDiscount`, `AppConfigDisabledLanguages`, `SeasonPalette`, `HexColor`, `HEX_COLOR_PATTERN`, `SEASON_TOKENS`, `SEASON_EFFECTS` | AURAF-0022, AURAT-0147, AURAT-0150, AURAF-0023 |
@@ -43,6 +45,19 @@ floats. Session and wallet shapes were aligned to the as-built BFF in
 `WsServerEvent` are forward contracts the BFF starts emitting in `AURAT-0009`;
 the chat-translation shapes of `v0.31.0` are forward contracts too, until the
 BFF's chat-settings and translation pipeline ship (`AURAF-0024`).
+
+`v0.46.0` adds **the quiz's answers for the desk** (BFF `AURAT-0276`, web
+`AURAT-0277`): `BookSessionRequest.quiz` (`SessionQuizContext`) — the topic,
+the situation and the ready question picked, as English one-line labels, and
+the card of the day's `cardId`. Stored with the session and shown only in the
+advisor's private note; never returned — the person sees only their own
+`question`, which no longer has to carry the quiz. Not a question for a trial's
+waiting windows. Name, birth date and sign are not sent: the server reads them
+from the profile. `zodiacSignOf(birthDate)` with `ZODIAC_SIGN_DATES` is the one
+table of sign boundaries — the server's for the note, the clients' to adopt in
+place of their copies; the `ZodiacSign` values are the ones the app and the web
+already use. Additive: an older server drops `quiz`, an older client never
+sends it.
 
 `v0.45.0` adds **the free trial** (BFF `AURAT-0274`, spec `AURAT-0273`):
 the first minutes of a session free, once, for someone who never paid, counted
