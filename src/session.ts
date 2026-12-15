@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { AdvisorId } from './advisor';
 import { ExtensionConsent, SessionConsent, TermsConsent } from './consent';
+import { TarotCardId } from './tarot';
 
 /**
  * Paid session (AURAD-0009): a **scheduled** block of prepaid minutes, consumed
@@ -157,6 +158,57 @@ export const Session = z.object({
 export type Session = z.infer<typeof Session>;
 
 /**
+ * One line of the desk's text from a client (`v0.46.0`): trimmed, at most `max`
+ * characters, and no line break of any kind — no control character, no U+2028
+ * or U+2029 — so it can never step out of the line the desk quotes it on. An
+ * empty one is no value (see `SessionQuizContext`).
+ */
+const deskLine = (max: number) =>
+  z
+    .string()
+    .trim()
+    .max(max)
+    .regex(/^[^\p{Cc}\p{Zl}\p{Zp}]*$/u, 'must be a single line of text');
+
+/** The longest `SessionQuizContext.topic`, after trimming. */
+export const SESSION_QUIZ_TOPIC_MAX_LENGTH = 60;
+/** The longest `SessionQuizContext.situation`, after trimming. */
+export const SESSION_QUIZ_SITUATION_MAX_LENGTH = 120;
+/** The longest `SessionQuizContext.pickedQuestion`, after trimming — a question's. */
+export const SESSION_QUIZ_PICKED_QUESTION_MAX_LENGTH = 250;
+
+/**
+ * What the web quiz asked the person (`v0.46.0`, `AURAT-0276`), for the
+ * advisor's eyes only: stored with the session and shown in the desk's private
+ * note when it is booked and when it starts. **Never returned** — not on
+ * `Session`, not anywhere: the person sees only their own `question`.
+ *
+ * The labels are **English**, the desk's language (the chatter reads the
+ * person's language from the conversation). Every field is optional, and an
+ * empty or whitespace-only one is no field — like `question`. The person's
+ * name, birth date and sign are **not** here: the server reads them from the
+ * profile, which the quiz has already filled.
+ *
+ * Only the shape is refused (400): a label too long or not one line, a
+ * `cardId` that is no card id. A well-formed `cardId` the deck does not know
+ * books all the same; the note just has no card.
+ */
+export const SessionQuizContext = z.object({
+  /** The area chosen, as the desk reads it: "Love". */
+  topic: deskLine(SESSION_QUIZ_TOPIC_MAX_LENGTH).optional(),
+  /** The situation chosen: "It's complicated". */
+  situation: deskLine(SESSION_QUIZ_SITUATION_MAX_LENGTH).optional(),
+  /**
+   * The ready question picked, in English. Absent when the person wrote their
+   * own: their words are `question`.
+   */
+  pickedQuestion: deskLine(SESSION_QUIZ_PICKED_QUESTION_MAX_LENGTH).optional(),
+  /** The card of the day turned over in the quiz; the server adds its name and keywords. */
+  cardId: TarotCardId.optional(),
+});
+export type SessionQuizContext = z.infer<typeof SessionQuizContext>;
+
+/**
  * Body of `POST /v1/advisors/:advisorId/sessions` — **exactly one** of a slot
  * or `startNow`.
  *
@@ -237,6 +289,15 @@ export const BookSessionRequest = z
      * instead of its own Terms box. Optional; a replay keeps the original.
      */
     termsConsent: TermsConsent.optional(),
+    /**
+     * What the web quiz asked (`v0.46.0`, `AURAT-0276`) — see
+     * `SessionQuizContext`. Sent with a booking that came from the quiz,
+     * with or without a `question`; never shown back. It is not a question:
+     * a trial's waiting windows look at `question` only. A replay keeps the
+     * **original** — like the question, the repeat's one is neither compared
+     * nor written.
+     */
+    quiz: SessionQuizContext.optional(),
   })
   .refine(
     request => (request.startNow === true) !== (request.startsAt !== undefined),

@@ -13,6 +13,7 @@ export * from './card-top-up';
 export * from './envelope';
 export * from './profile';
 export * from './tarot';
+export * from './zodiac';
 export * from './account';
 export * from './promo';
 export * from './app-config';
