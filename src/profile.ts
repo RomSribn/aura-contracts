@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { ChatSettings } from './chat-settings';
+import { MarketingConsent } from './email';
 
 /**
  * The signed-in person's own profile (`AURAF-0015`, BFF half `AURAT-0063`, app
@@ -16,6 +17,9 @@ export const MAX_EMAIL_LENGTH = 254;
 
 /** Nothing before this is a plausible birth date. */
 export const MIN_BIRTH_YEAR = 1900;
+
+/** Longer than any IANA zone name (`America/Argentina/ComodRivadavia` is 32). */
+export const TIME_ZONE_MAX_LENGTH = 64;
 
 /** A name that is one character is a typo on the way to a name, not a name. */
 export const MIN_DISPLAY_NAME_LENGTH = 2;
@@ -216,6 +220,21 @@ export const ProfilePatchRequest = z
     birthDate: BirthDate.nullable().optional(),
 
     marketingOptIn: z.boolean().optional(),
+
+    /**
+     * Which text and which place the switch above was pressed with
+     * (`AURAT-0287`, rules in `email.ts`). Only together with `marketingOptIn`
+     * — alone it is 400 `consent_invalid`.
+     */
+    marketingConsent: MarketingConsent.optional(),
+
+    /**
+     * The device's time zone, IANA (`Europe/Tallinn`), so that emails arrive at
+     * a sensible hour (`AURAT-0287`). Whether the zone exists is the server's
+     * check (400): the zone databases of a client and the server differ. `null`
+     * clears it.
+     */
+    timeZone: z.string().min(1).max(TIME_ZONE_MAX_LENGTH).nullable().optional(),
 
     /**
      * Declared only so that sending it is refused **by name**. Without this

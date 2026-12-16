@@ -25,9 +25,10 @@ server refuses a season by them, the clients draw by them (see `v0.27.0`) — an
 | `wallet` | `WalletResponse`, `FirstSessionOffer`, `TopUpRequest`, `TopUpResponse`, `GooglePlayTopUpRequest`, `GooglePlayTopUpResponse`, `AppleTopUpRequest`, `AppleTopUpResponse` | AURAD-0002, AURAT-0007, AURAD-0010, AURAD-0017, AURAF-0017 |
 | `card-top-up` | `CardTopUpRequest` (+ `adAttribution`), `CardCheckoutUi`, `CardTopUpResponse`, `CardTopUpStatus`, `CardTopUpStatusResponse`, `CARD_TOP_UP_MIN_USD`, `CARD_TOP_UP_MAX_USD`, `CARD_TOP_UP_AMOUNT_INVALID`, `CARD_TOP_UP_RETURN_PATH_INVALID`, `CARD_TOP_UP_PAYMENT_CONFLICT`, `CARD_TOP_UP_TOO_MANY_STARTS` | AURAD-0023, AURAT-0207, AURAT-0208, AURAT-0211, AURAT-0212, AURAT-0213 |
 | `consent` | `SessionConsent`, `ExtensionConsent`, `TermsConsent`, `SessionConsentVersion`, `TermsConsentVersion`, `BOOKING_CONSENT_VERSIONS`, `NOW_CONSENT_VERSIONS`, `EXTENSION_CONSENT_VERSIONS`, `TERMS_CONSENT_VERSIONS`, `SESSION_CONSENT_TEXTS`, `CONSENT_REQUIRED`, `CONSENT_INVALID` | AURAD-0024, AURAT-0216, AURAT-0218 |
+| `email` | `MarketingConsent`, `MarketingConsentSource`, `MarketingConsentVersion`, `MARKETING_EMAIL_CONSENT_VERSIONS`, `MARKETING_CONSENT_SOURCES`, `MARKETING_EMAIL_CONSENT_TEXTS`, `EmailUnsubscribeRequest`, `EMAIL_UNSUBSCRIBE_PATH` | AURAT-0285, AURAT-0287 |
 | `ad-attribution` | `AdAttribution`, `AdConsent`, `AdConsentDecision`, `AdConsentVersion`, `AdFirstTouch`, `AdFbc`, `AdFbp`, `AdAttributionResponse`, `AD_CONSENT_VERSIONS`, `AD_CONSENT_TEXTS` | AURAI-0015, AURAT-0227, AURAT-0228 |
 | `envelope` | `ApiError` | AURAI-0002 |
-| `profile` | `ProfileResponse` (+ `chat`), `ProfilePatchRequest`, `Email`, `BirthDate` | AURAF-0015, AURAT-0063, AURAF-0024 |
+| `profile` | `ProfileResponse` (+ `chat`), `ProfilePatchRequest` (+ `marketingConsent`, `timeZone`), `Email`, `BirthDate`, `TIME_ZONE_MAX_LENGTH` | AURAF-0015, AURAT-0063, AURAF-0024, AURAT-0287 |
 | `tarot` | `TarotCard`, `TarotCardId`, `LocalDate`, `DailyCardQuery`, `DailyCardResponse`, `MarkDailyCardDrawnRequest`, `DailyCardClaim`, `GuestDailyCardResponse`, `ClaimDailyCardRequest` | AURAD-0012, AURAT-0049, AURAT-0272 |
 | `zodiac` | `ZodiacSign`, `ZODIAC_SIGNS`, `ZODIAC_SIGN_DATES`, `ZodiacMonthDay`, `zodiacSignOf` | AURAT-0039, AURAT-0238, AURAT-0276 |
 | `account` | `AccountDeletionRefusalCode`, `ACCOUNT_DELETED` | AURAT-0042 |
@@ -45,6 +46,19 @@ floats. Session and wallet shapes were aligned to the as-built BFF in
 `WsServerEvent` are forward contracts the BFF starts emitting in `AURAT-0009`;
 the chat-translation shapes of `v0.31.0` are forward contracts too, until the
 BFF's chat-settings and translation pipeline ship (`AURAF-0024`).
+
+`v0.48.0` adds **email updates with a record of consent** (BFF `AURAT-0287`,
+spec `AURAT-0285`): `ProfilePatchRequest.marketingConsent` (`MarketingConsent
+{ version, language, source }`, `source` one of `signup`, `profile`,
+`trial_end`) travels with `marketingOptIn` and names the text and the place the
+switch was pressed with — the server records every switch, on and off;
+`MARKETING_EMAIL_CONSENT_TEXTS` holds the English of each place of
+`marketing-email-v1`. `ProfilePatchRequest.timeZone` (IANA, `null` clears) lets
+the server send at a sensible hour. `EmailUnsubscribeRequest` is the body of the
+public `POST /v1/email/unsubscribe`, sent by the web's page
+`EMAIL_UNSUBSCRIBE_PATH` with the token from its fragment. Additive: an older
+server refuses the two new fields of the patch (`.strict()`), so a client sends
+them only once the BFF on `v0.48.0` is out; an older client never sends them.
 
 `v0.47.0` adds **the window to extend a trial that is over** (BFF `AURAT-0286`,
 web `AURAT-0284`): `SessionTrial.extendableUntil` — a trial whose time ran out
