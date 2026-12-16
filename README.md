@@ -18,9 +18,9 @@ server refuses a season by them, the clients draw by them (see `v0.27.0`) — an
 |---|---|---|
 | `money` | `Currency` (USD) | AURAD-0002 |
 | `advisor` | `AdvisorId`, `Advisor`, `AdvisorReview`, `AdvisorCategory`, `AdvisorsResponse` | AURAD-0001, AURAT-0013, AURAF-0014 |
-| `chat` | `Message`, `MessageDirection` (`user`/`advisor`/`system`), `MESSAGE_MARKERS`, `MessageTranslation`, `MessageTranslationUpdate`, `SendMessageRequest`, `HistoryQuery`/`HistoryResponse`, `ConversationSummary`/`ConversationsResponse`, `WsServerEvent`, `MessagePushData`, `AnnouncementPushData`, `PUSH_TAP_ACTIONS` | AURAI-0002, AURAD-0001/0003, AURAF-0018, AURAF-0023, AURAF-0024, AURAT-0236, AURAT-0243 |
+| `chat` | `Message`, `MessageDirection` (`user`/`advisor`/`system`), `MESSAGE_MARKERS`, `MessageTranslation`, `MessageTranslationUpdate`, `SendMessageRequest`, `HistoryQuery`/`HistoryResponse`, `ConversationSummary`/`ConversationsResponse`, `WsServerEvent`, `MessagePushData`, `AnnouncementPushData`, `PUSH_TAP_ACTIONS`, `AnnouncementWebPushData`, `ANNOUNCEMENT_PUSH_TYPE`, `ANNOUNCEMENT_WEB_TITLE_MAX`, `ANNOUNCEMENT_WEB_BODY_MAX`, `toAnnouncementWebPushWire` | AURAI-0002, AURAD-0001/0003, AURAF-0018, AURAF-0023, AURAF-0024, AURAT-0236, AURAT-0243, AURAT-0290 |
 | `chat-settings` | `ChatSettings`, `ChatConsent`, `CHAT_CONSENT_VERSION`, `ChatSettingsPatchRequest`, `ChatSettingsRefusalCode` | AURAF-0024, AURAI-0012 |
-| `device` | `DeviceToken`, `RegisterDeviceRequest`, `APP_PLATFORM_HEADER`, `AppPlatform` | AURAF-0007-002, AURAT-0241 |
+| `device` | `DeviceToken`, `DevicePlatform`, `RegisterDeviceRequest`, `APP_PLATFORM_HEADER`, `AppPlatform` | AURAF-0007-002, AURAT-0241, AURAT-0290 |
 | `session` | `Session`, `SessionStatus`, `SessionFinishReason`, `SessionPricing`, `SessionInvite`, book/extend/finish/active requests + responses, `SessionResponse`, `SessionPriceDiscount`, `SESSION_DISCOUNT_KINDS`, `SESSION_PRICE_CHANGED`, `SessionEndingPushData`, `toSessionEndingPushWire`, `SESSION_ENDING_LEAD_SECONDS`, `SessionQuizContext`, `SESSION_QUIZ_*_MAX_LENGTH` | AURAD-0002, AURAT-0008, AURAF-0013, AURAF-0020, AURAT-0268, AURAT-0276 |
 | `wallet` | `WalletResponse`, `FirstSessionOffer`, `TopUpRequest`, `TopUpResponse`, `GooglePlayTopUpRequest`, `GooglePlayTopUpResponse`, `AppleTopUpRequest`, `AppleTopUpResponse` | AURAD-0002, AURAT-0007, AURAD-0010, AURAD-0017, AURAF-0017 |
 | `card-top-up` | `CardTopUpRequest` (+ `adAttribution`), `CardCheckoutUi`, `CardTopUpResponse`, `CardTopUpStatus`, `CardTopUpStatusResponse`, `CARD_TOP_UP_MIN_USD`, `CARD_TOP_UP_MAX_USD`, `CARD_TOP_UP_AMOUNT_INVALID`, `CARD_TOP_UP_RETURN_PATH_INVALID`, `CARD_TOP_UP_PAYMENT_CONFLICT`, `CARD_TOP_UP_TOO_MANY_STARTS` | AURAD-0023, AURAT-0207, AURAT-0208, AURAT-0211, AURAT-0212, AURAT-0213 |
@@ -46,6 +46,19 @@ floats. Session and wallet shapes were aligned to the as-built BFF in
 `WsServerEvent` are forward contracts the BFF starts emitting in `AURAT-0009`;
 the chat-translation shapes of `v0.31.0` are forward contracts too, until the
 BFF's chat-settings and translation pipeline ship (`AURAF-0024`).
+
+`v0.49.0` adds **push notifications in a web browser** (BFF `AURAT-0290`, web
+`AURAT-0289`): `RegisterDeviceRequest.platform` takes `DevicePlatform`, now
+`ios`, `android` or `web` — a browser's ordinary FCM token from the same
+Firebase project. A browser gets every push data-only and its service worker
+draws it: the advisor's reply (`MessagePushData`), the session ending soon
+(`SessionEndingPushData`) and a push a person wrote, service or offer, as
+`AnnouncementWebPushData` — `type: 'announcement'`, `title`, `body` and the tap
+of `AnnouncementPushData`, built by `toAnnouncementWebPushWire`; never the
+silent `WalletChangedPushData`. The table of what each platform gets is in
+`device.ts`. `AppPlatform` (the app's header) is unchanged. Additive: an older
+server refuses `platform: 'web'`, so the web registers only once the BFF on
+`v0.49.0` is out; the app is unaffected.
 
 `v0.48.0` adds **email updates with a record of consent** (BFF `AURAT-0287`,
 spec `AURAT-0285`): `ProfilePatchRequest.marketingConsent` (`MarketingConsent
