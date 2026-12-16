@@ -613,3 +613,58 @@ export const AnnouncementPushData = z.union([
   z.object({ action: z.literal(PUSH_TAP_ACTIONS.promo), code: z.string().min(1).max(64) }).strict(),
 ]);
 export type AnnouncementPushData = z.infer<typeof AnnouncementPushData>;
+
+/** `data.type` of a push a person wrote, as the web gets it. */
+export const ANNOUNCEMENT_PUSH_TYPE = 'announcement';
+
+/** Wire bounds of its title and text — the BFF's own editorial limits are tighter. */
+export const ANNOUNCEMENT_WEB_TITLE_MAX = 100;
+export const ANNOUNCEMENT_WEB_BODY_MAX = 400;
+
+const announcementWebText = {
+  type: z.literal(ANNOUNCEMENT_PUSH_TYPE),
+  title: z.string().min(1).max(ANNOUNCEMENT_WEB_TITLE_MAX),
+  body: z.string().min(1).max(ANNOUNCEMENT_WEB_BODY_MAX),
+};
+
+/**
+ * FCM `data` of a push a person wrote, sent to a browser (AURAT-0290). A web
+ * push is data-only: a browser has no `notification` block that would draw
+ * itself and still lead the tap our way, so the title and text travel in the
+ * data, beside the destination of `AnnouncementPushData` — the same five
+ * variants, each `.strict()` as there. `type` tells it apart from
+ * `message.new` and `session.ending`.
+ *
+ * The web's service worker parses it with `safeParse` and drops what does not
+ * parse; the tap leads as in the app — nothing to `/`, `advisorId` to that
+ * thread, `daily-card` to today's card, `promo` to the code, `rate` to `/`
+ * (the web has no store page).
+ */
+export const AnnouncementWebPushData = z.union([
+  z.object({ ...announcementWebText }).strict(),
+  z.object({ ...announcementWebText, advisorId: AdvisorId }).strict(),
+  z.object({ ...announcementWebText, action: z.literal(PUSH_TAP_ACTIONS.dailyCard) }).strict(),
+  z.object({ ...announcementWebText, action: z.literal(PUSH_TAP_ACTIONS.rate) }).strict(),
+  z
+    .object({
+      ...announcementWebText,
+      action: z.literal(PUSH_TAP_ACTIONS.promo),
+      code: z.string().min(1).max(64),
+    })
+    .strict(),
+]);
+export type AnnouncementWebPushData = z.infer<typeof AnnouncementWebPushData>;
+
+/** Builds the web's FCM `data` from the app's — the one encoding both sides share. */
+export function toAnnouncementWebPushWire(input: {
+  title: string;
+  body: string;
+  data: AnnouncementPushData;
+}): AnnouncementWebPushData {
+  return {
+    type: ANNOUNCEMENT_PUSH_TYPE,
+    title: input.title,
+    body: input.body,
+    ...input.data,
+  };
+}
