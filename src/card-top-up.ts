@@ -97,9 +97,11 @@ export const CardTopUpRequest = z.object({
    * `AURAT-0273`, `BookSessionRequest.termsConsent`) — sent **instead of**
    * `termsConsent` with an attempt that pays for an extension of that trial.
    * Taken while that trial — the person's own, carrying that consent — runs
-   * with its countdown started. Before the advisor's first reply it is 409
-   * `TRIAL_NOT_STARTED`: no extension is sold yet, so no money comes in for one.
-   * Any other session (ended, not a trial, someone else's, no consent) does not
+   * with its countdown started, or — over — while its window to extend is
+   * still open (`SessionTrial.extendableUntil`, `v0.47.0`). Before the
+   * advisor's first reply it is 409 `TRIAL_NOT_STARTED`: no extension is sold
+   * yet, so no money comes in for one. Any other session (over with no window
+   * open, not a trial, someone else's, no consent) does not
    * count: the attempt is judged as if the field had not come (400
    * `consent_required` while the server collects the Terms consent itself).
    * `termsConsent`, when sent too, wins.

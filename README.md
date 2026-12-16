@@ -46,6 +46,17 @@ floats. Session and wallet shapes were aligned to the as-built BFF in
 the chat-translation shapes of `v0.31.0` are forward contracts too, until the
 BFF's chat-settings and translation pipeline ship (`AURAF-0024`).
 
+`v0.47.0` adds **the window to extend a trial that is over** (BFF `AURAT-0286`,
+web `AURAT-0284`): `SessionTrial.extendableUntil` — a trial whose time ran out
+and that was never extended can be extended for a few minutes more, at the
+first extension's price with the first-session offer; `extension-pricing` and
+`extend` take it in that window, and the extension reopens the session
+(`ACTIVE` again, `endsAt` = now + the minutes, `outcome` `null` until it ends).
+A card top-up may lean on the trial's Terms consent in the window
+(`termsConsentSessionId`). No new codes and no new markers: a refusal is 409,
+the reopening's divider is `session_started`. Additive: an older server sends
+no field — no window; an older client ignores it.
+
 `v0.46.0` adds **the quiz's answers for the desk** (BFF `AURAT-0276`, web
 `AURAT-0277`): `BookSessionRequest.quiz` (`SessionQuizContext`) — the topic,
 the situation and the ready question picked, as English one-line labels, and
