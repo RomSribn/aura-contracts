@@ -76,7 +76,28 @@ export type SessionTrialOutcome = (typeof SESSION_TRIAL_OUTCOMES)[number];
  *   count down from `endsAt` only once `clockStartedAt` is set — `endsAt` then
  *   moves to the end of the minutes.
  * - `outcome` — how it ended, one of `SESSION_TRIAL_OUTCOMES` (a plain
- *   string); `null` until it has.
+ *   string); `null` until it has — and `null` again while a trial extended in
+ *   its window (below) runs; it is `used` again when that block ends.
+ * - `extendableUntil` (`v0.47.0`, BFF `AURAT-0286`) — ISO 8601, the end of the
+ *   **window to extend a trial that is over**: a trial whose time ran out
+ *   (`EXHAUSTED`, outcome `used`) and that was never extended can still be
+ *   extended until then — its `finishedAt` (= its `endsAt`) plus a few minutes
+ *   the server sets. Sent only while that window is open by the server's clock;
+ *   `null` otherwise, and as soon as anything closes it early: the person books
+ *   another session with this advisor (`session.updated` carries the trial again
+ *   with `null`), or extends it. Absent — a server older than `v0.47.0`, no
+ *   window. Show the extension after the end only while
+ *   `serverNow < extendableUntil`; never derive the rule yourself — the server
+ *   may still refuse (the advisor got booked meanwhile, the person is busy):
+ *   409, read the session again.
+ *
+ * Extending in the window **reopens** the session — the one way a `FINISHED`
+ * session becomes `ACTIVE` again: `status` `ACTIVE`, `endsAt` = now + the
+ * minutes (not the old end + the minutes), `finishedAt` and `finishReason`
+ * `null`, `bookedMinutes` = the trial's minutes + the extension, the first
+ * extension's price (the first-session offer, as during the trial), and the
+ * chat gets a `session_started` marker. A card top-up for it may lean on the
+ * trial's Terms consent in the window too (`CardTopUpRequest.termsConsentSessionId`).
  *
  * The "ends soon" push (`SessionEndingPushData`) comes only once the countdown
  * runs, and so does the extension: before it, `extend` and `extension-pricing`
@@ -89,6 +110,7 @@ export const SessionTrial = z.object({
   minutes: z.number().int().positive(),
   clockStartedAt: z.string().nullable(),
   outcome: z.string().min(1).nullable(),
+  extendableUntil: z.string().nullable().optional(),
 });
 export type SessionTrial = z.infer<typeof SessionTrial>;
 
@@ -334,7 +356,8 @@ export const TRIAL_NOT_STARTED = 'trial_not_started';
 /**
  * Body of `POST /v1/sessions/:sessionId/extend` — more minutes on the session
  * that is already running, which is a different act from booking one and needs
- * no slot.
+ * no slot. The one session that is not running and still takes it is a free
+ * trial inside its window (`SessionTrial.extendableUntil`, `v0.47.0`).
  *
  * The same `idempotencyKey` answers with the original extension (the session's
  * current state, the current balance) before the request is checked, also after
@@ -549,7 +572,8 @@ export type ExtensionDiscount = z.infer<typeof ExtensionDiscount>;
  *
  * Also the response of `GET /v1/sessions/:sessionId/extension-pricing`
  * (`v0.40.0`): the same shape for the next extension of that running session —
- * no first-session offer, the extension ladder in `extensionDiscount` and
+ * or of a free trial inside its window (`v0.47.0`) — no first-session offer
+ * (except a free trial's first extension), the extension ladder in `extensionDiscount` and
  * `extensionLadderPct`, and exactly what `extend` will debit.
  */
 export const SessionPricing = z.object({
