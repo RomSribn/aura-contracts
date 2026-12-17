@@ -54,17 +54,40 @@ export type SessionFinishReason = z.infer<typeof SessionFinishReason>;
  * - `unanswered` — the person wrote and the advisor did not answer in time:
  *   the session is closed and **the trial is available again**;
  * - `no_show` — the person never wrote: the session is closed, the trial is
- *   spent.
+ *   spent;
+ * - `away` (`v0.51.0`, BFF `AURAT-0303`) — the advisor answered while the
+ *   person was away (`SessionTrial.waitingFor` `you`), and the person did not
+ *   come back within the hours the server sets: the session is closed and **the
+ *   trial is available again** — once: a second such trial closes as
+ *   `no_show`. No apology, the advisor did answer. Whether the person can book
+ *   the trial again is the wallet's `trial`, as after `unanswered`.
  *
  * A plain string on the wire (`SessionTrial.outcome`), so that an outcome added
  * later cannot break parsing in a released client.
  */
-export const SESSION_TRIAL_OUTCOMES = ['used', 'unanswered', 'no_show'] as const;
+export const SESSION_TRIAL_OUTCOMES = ['used', 'unanswered', 'no_show', 'away'] as const;
 export type SessionTrialOutcome = (typeof SESSION_TRIAL_OUTCOMES)[number];
 
 /**
+ * Whom a free trial waits for before its countdown (`SessionTrial.waitingFor`,
+ * `v0.51.0`, BFF `AURAT-0303`):
+ *
+ * - `advisor` — the advisor's first reply, as before `v0.51.0`;
+ * - `you` — the person: the advisor answered while they were away, and the
+ *   free minutes start with their reply.
+ *
+ * A plain string on the wire, like `SessionTrial.outcome`: a value added later
+ * cannot break parsing in a released client — treat one you do not know as
+ * `advisor`.
+ */
+export const TRIAL_WAITING_FOR = ['advisor', 'you'] as const;
+export type TrialWaitingFor = (typeof TRIAL_WAITING_FOR)[number];
+
+/**
  * A free-trial session (`v0.45.0`, `AURAT-0273`): the first minutes are free
- * and **they count from the advisor's first reply**, not from the start.
+ * and **they count from the advisor's first reply**, not from the start —
+ * and, since `v0.51.0` (BFF `AURAT-0303`), only while **both are in the
+ * chat**: a reply into a chat the person left long ago starts nothing.
  *
  * - `minutes` — the free minutes of the booking (`bookedMinutes` adds every
  *   extension on top).
@@ -75,6 +98,22 @@ export type SessionTrialOutcome = (typeof SESSION_TRIAL_OUTCOMES)[number];
  *   advisor answers. Show "waiting for the first reply", not a countdown, and
  *   count down from `endsAt` only once `clockStartedAt` is set — `endsAt` then
  *   moves to the end of the minutes.
+ * - `waitingFor` (`v0.51.0`, BFF `AURAT-0303`) — whom the trial waits for
+ *   while `clockStartedAt` is `null` and the session is `ACTIVE`, one of
+ *   `TRIAL_WAITING_FOR` (a plain string); `null` once the countdown runs or the
+ *   session is not running; absent — a server older than `v0.51.0`: read it as
+ *   `advisor`.
+ *   - `advisor` — show "‹advisor› is joining — your N free minutes start with
+ *     the first reply", as before.
+ *   - `you` — the advisor has answered, the person was away: show "Your N free
+ *     minutes start when you reply", no countdown and no extension (409
+ *     `TRIAL_NOT_STARTED`, as in any wait). `Session.endsAt` is then how long
+ *     the trial waits for the person (hours); it closes there with outcome
+ *     `away` unless they write. Their message starts the countdown at once
+ *     when the advisor is still in the chat; otherwise the trial waits for the
+ *     advisor again (`advisor`, the usual answer wait), and the next reply
+ *     starts it. The server also sends a push with its own title and text
+ *     (`AnnouncementPushData` with `advisorId`) when this begins.
  * - `outcome` — how it ended, one of `SESSION_TRIAL_OUTCOMES` (a plain
  *   string); `null` until it has — and `null` again while a trial extended in
  *   its window (below) runs; it is `used` again when that block ends.
@@ -111,6 +150,7 @@ export const SessionTrial = z.object({
   clockStartedAt: z.string().nullable(),
   outcome: z.string().min(1).nullable(),
   extendableUntil: z.string().nullable().optional(),
+  waitingFor: z.string().min(1).nullable().optional(),
 });
 export type SessionTrial = z.infer<typeof SessionTrial>;
 
