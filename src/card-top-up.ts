@@ -167,6 +167,7 @@ export type CardTopUpStatus = z.infer<typeof CardTopUpStatus>;
  * `cancel` closes a page that is still open and answers `cancelled` — unless
  * the person managed to pay in the meantime, in which case it answers what
  * the payment is (`credited` or `pending`). It is safe to call on any status.
+ * Its optional body, `CardTopUpCancelRequest` (`v0.50.0`), says why.
  */
 export const CardTopUpStatusResponse = z.object({
   paymentId: z.string().uuid(),
@@ -177,6 +178,53 @@ export const CardTopUpStatusResponse = z.object({
   balanceMinor: z.number().int(),
 });
 export type CardTopUpStatusResponse = z.infer<typeof CardTopUpStatusResponse>;
+
+/**
+ * Why the client closed an attempt it did not pay (`v0.50.0`, BFF `AURAT-0295`,
+ * web `AURAT-0291`) — sent with `POST …/:paymentId/cancel`, so the server can
+ * tell a person who left from a sheet the client itself let go:
+ *
+ * - `closed` — the person closed the sheet or the bar, or left the page;
+ * - `amount` — the amount changed: the old attempt is closed behind the new
+ *   one;
+ * - `window` — the window to extend a free trial ran out and the bar went by
+ *   itself;
+ * - `ttl` — the client's own timer for an open payment page ran out unpaid;
+ * - `handoff` — the attempt was closed while moving between the bar and the
+ *   sheet (the same purchase carried on in a new attempt);
+ * - `load_failed` — the provider's script or elements could not be loaded or
+ *   mounted, so nothing could be paid;
+ * - `stale` — the start was answered after the attempt was no longer wanted,
+ *   and it was closed at once;
+ * - `returned` — the person came back from the provider's hosted page without
+ *   paying (`ui: 'hosted'`, the `cancelled=1` return).
+ */
+export const CardTopUpCancelReason = z.enum([
+  'closed',
+  'amount',
+  'window',
+  'ttl',
+  'handoff',
+  'load_failed',
+  'stale',
+  'returned',
+]);
+export type CardTopUpCancelReason = z.infer<typeof CardTopUpCancelReason>;
+
+/**
+ * Body of `POST /v1/wallet/top-ups/card/:paymentId/cancel` (`v0.50.0`) —
+ * optional: no body is the call as before, with no reason. The reason is kept
+ * only when this call is the one that closes the attempt; a repeated cancel,
+ * or one after the person managed to pay, keeps nothing.
+ *
+ * Closing matters more than the reason: the server **never answers `400`
+ * because of `reason`** — a value it does not know (a client newer than the
+ * server) is taken as no reason, and the attempt is closed all the same.
+ */
+export const CardTopUpCancelRequest = z.object({
+  reason: CardTopUpCancelReason.optional(),
+});
+export type CardTopUpCancelRequest = z.infer<typeof CardTopUpCancelRequest>;
 
 /** 400: the amount is not whole dollars inside `CARD_TOP_UP_MIN_USD…MAX_USD`. */
 export const CARD_TOP_UP_AMOUNT_INVALID = 'card_top_up_amount_invalid';
