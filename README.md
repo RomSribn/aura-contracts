@@ -18,10 +18,11 @@ server refuses a season by them, the clients draw by them (see `v0.27.0`) — an
 |---|---|---|
 | `money` | `Currency` (USD) | AURAD-0002 |
 | `advisor` | `AdvisorId`, `Advisor`, `AdvisorReview`, `AdvisorCategory`, `AdvisorsResponse` | AURAD-0001, AURAT-0013, AURAF-0014 |
-| `chat` | `Message`, `MessageDirection` (`user`/`advisor`/`system`), `MESSAGE_MARKERS`, `MessageTranslation`, `MessageTranslationUpdate`, `SendMessageRequest`, `HistoryQuery`/`HistoryResponse`, `ConversationSummary`/`ConversationsResponse`, `WsServerEvent`, `MessagePushData`, `AnnouncementPushData`, `PUSH_TAP_ACTIONS`, `AnnouncementWebPushData`, `ANNOUNCEMENT_PUSH_TYPE`, `ANNOUNCEMENT_WEB_TITLE_MAX`, `ANNOUNCEMENT_WEB_BODY_MAX`, `toAnnouncementWebPushWire` | AURAI-0002, AURAD-0001/0003, AURAF-0018, AURAF-0023, AURAF-0024, AURAT-0236, AURAT-0243, AURAT-0290 |
-| `chat-settings` | `ChatSettings`, `ChatConsent`, `CHAT_CONSENT_VERSION`, `ChatSettingsPatchRequest`, `ChatSettingsRefusalCode` | AURAF-0024, AURAI-0012 |
+| `chat` | `Message`, `MessageDirection` (`user`/`advisor`/`system`), `MESSAGE_MARKERS`, `AdvisorAway`, `MessageTranslation`, `MessageTranslationUpdate`, `SendMessageRequest`, `HistoryQuery`/`HistoryResponse`, `ConversationSummary`/`ConversationsResponse`, `WsServerEvent`, `MessagePushData`, `AnnouncementPushData`, `PUSH_TAP_ACTIONS`, `AnnouncementWebPushData`, `ANNOUNCEMENT_PUSH_TYPE`, `ANNOUNCEMENT_WEB_TITLE_MAX`, `ANNOUNCEMENT_WEB_BODY_MAX`, `toAnnouncementWebPushWire` | AURAI-0002, AURAD-0001/0003, AURAF-0018, AURAF-0023, AURAF-0024, AURAT-0236, AURAT-0243, AURAT-0290, AURAT-0300 |
+| `chat-settings` | `ChatSettings` (+ `assistant`), `ChatConsent`, `CHAT_CONSENT_VERSION`, `ChatSettingsPatchRequest` (+ `assistantEnabled`, `assistantConsent`), `ChatSettingsRefusalCode` | AURAF-0024, AURAI-0012, AURAF-0026 |
+| `assistant` | `AssistantConsent`, `AssistantConsentSource`, `AssistantConsentVersion`, `ASSISTANT_CONSENT_VERSIONS`, `ASSISTANT_CONSENT_SOURCES`, `ASSISTANT_CONSENT_TEXTS`, `ASSISTANT_DISPLAY_NAME` | AURAF-0026, AURAT-0299, AURAT-0300 |
 | `device` | `DeviceToken`, `DevicePlatform`, `RegisterDeviceRequest`, `APP_PLATFORM_HEADER`, `AppPlatform` | AURAF-0007-002, AURAT-0241, AURAT-0290 |
-| `session` | `Session`, `SessionStatus`, `SessionFinishReason`, `SessionPricing`, `SessionInvite`, book/extend/finish/active requests + responses, `SessionResponse`, `SessionPriceDiscount`, `SESSION_DISCOUNT_KINDS`, `SESSION_PRICE_CHANGED`, `SessionEndingPushData`, `toSessionEndingPushWire`, `SESSION_ENDING_LEAD_SECONDS`, `SessionQuizContext`, `SESSION_QUIZ_*_MAX_LENGTH`, `SessionTrial`, `SESSION_TRIAL_OUTCOMES`, `TRIAL_WAITING_FOR` | AURAD-0002, AURAT-0008, AURAF-0013, AURAF-0020, AURAT-0268, AURAT-0276, AURAT-0303 |
+| `session` | `Session`, `SessionStatus`, `SessionFinishReason`, `SessionPricing`, `SessionInvite`, book/extend/finish/active requests + responses, `SessionResponse`, `SessionPriceDiscount`, `SESSION_DISCOUNT_KINDS`, `SESSION_PRICE_CHANGED`, `SessionEndingPushData`, `toSessionEndingPushWire`, `SESSION_ENDING_LEAD_SECONDS`, `SessionQuizContext`, `SESSION_QUIZ_*_MAX_LENGTH`, `SessionTrial`, `SESSION_TRIAL_OUTCOMES`, `TRIAL_WAITING_FOR` | AURAD-0002, AURAT-0008, AURAF-0013, AURAF-0020, AURAT-0268, AURAT-0276, AURAT-0303, AURAT-0300 |
 | `wallet` | `WalletResponse`, `FirstSessionOffer`, `TopUpRequest`, `TopUpResponse`, `GooglePlayTopUpRequest`, `GooglePlayTopUpResponse`, `AppleTopUpRequest`, `AppleTopUpResponse` | AURAD-0002, AURAT-0007, AURAD-0010, AURAD-0017, AURAF-0017 |
 | `card-top-up` | `CardTopUpRequest` (+ `adAttribution`), `CardCheckoutUi`, `CardTopUpResponse`, `CardTopUpStatus`, `CardTopUpStatusResponse`, `CardTopUpCancelReason`, `CardTopUpCancelRequest`, `CARD_TOP_UP_MIN_USD`, `CARD_TOP_UP_MAX_USD`, `CARD_TOP_UP_AMOUNT_INVALID`, `CARD_TOP_UP_RETURN_PATH_INVALID`, `CARD_TOP_UP_PAYMENT_CONFLICT`, `CARD_TOP_UP_TOO_MANY_STARTS` | AURAD-0023, AURAT-0207, AURAT-0208, AURAT-0211, AURAT-0212, AURAT-0213, AURAT-0295 |
 | `consent` | `SessionConsent`, `ExtensionConsent`, `TermsConsent`, `SessionConsentVersion`, `TermsConsentVersion`, `BOOKING_CONSENT_VERSIONS`, `NOW_CONSENT_VERSIONS`, `EXTENSION_CONSENT_VERSIONS`, `TERMS_CONSENT_VERSIONS`, `SESSION_CONSENT_TEXTS`, `CONSENT_REQUIRED`, `CONSENT_INVALID` | AURAD-0024, AURAT-0216, AURAT-0218 |
@@ -46,6 +47,25 @@ floats. Session and wallet shapes were aligned to the as-built BFF in
 `WsServerEvent` are forward contracts the BFF starts emitting in `AURAT-0009`;
 the chat-translation shapes of `v0.31.0` are forward contracts too, until the
 BFF's chat-settings and translation pipeline ship (`AURAF-0024`).
+
+`v0.52.0` adds **Aura's AI assistant**, which answers while no advisor is
+online (`AURAF-0026` stage 2; BFF `AURAT-0300`, web `AURAT-0301`, app
+`AURAT-0302`). "Your advisor is away" is a **state of the conversation, not a
+message**: `AdvisorAway { backAt, assistant }` — when the advisors are back by
+their schedules, and whether the card may offer the button "Ask Aura's AI
+assistant" — rides on `ConversationSummary.advisorAway` and
+`HistoryResponse.advisorAway` while a break is open, and the new socket event
+`advisor.away` carries every change (`null` when it closes). The client draws
+the card above the composer; it is never in the history. `Message.assistant:
+true` marks the assistant's own message (`direction` stays `'advisor'`), signed
+`ASSISTANT_DISPLAY_NAME`; `MessagePushData.assistant: 'true'` titles its push;
+`SessionInvite.startsAt` is the assistant's booking card's hint of a time. The
+consent is its own (`assistant.ts`: `assistant-v1`, places `away_card` and
+`profile`) and travels in `PATCH /v1/me/chat-settings` as `assistantEnabled` +
+`assistantConsent`; `ChatSettings.assistant { enabled, available }` reads it
+back. Additive: an older client drops the unknown event and fields, shows the
+assistant as the advisor's bubble (its first message says it is an AI), and
+never shows the button — so the assistant never answers it unasked.
 
 `v0.51.0` makes a **free trial count only while both are in the chat** (BFF
 `AURAT-0303`, web `AURAT-0304`, app `AURAT-0305`): `SessionTrial.waitingFor` —

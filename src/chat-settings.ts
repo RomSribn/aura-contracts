@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import { AssistantConsent } from './assistant';
+
 /**
  * The person's chat settings (`AURAF-0024`, research `AURAI-0012` §2,
  * decisions 3–6): the language their advisors' replies are translated into,
@@ -69,6 +71,24 @@ export const ChatSettings = z.object({
    * chatting — there is simply no translation.
    */
   consent: ChatConsent.nullable().catch(null).default(null),
+  /**
+   * Aura's AI assistant (`v0.52.0`, `AURAF-0026`, BFF `AURAT-0300`; rules in
+   * `assistant.ts`). Absent from a server that does not run it: then show
+   * neither the button of the "advisor is away" card nor the profile switch.
+   *
+   * - `enabled` — the person switched it on and has not switched it off: it
+   *   answers in their chats while no advisor is online.
+   * - `available` — the server answers with it right now. `false` while it is
+   *   switched off on the server or out of budget. The card's button follows
+   *   `AdvisorAway.assistant` instead — the state of that break.
+   *
+   * The profile shows the switch when `available` or `enabled` — turning it
+   * off is always possible.
+   */
+  assistant: z
+    .object({ enabled: z.boolean(), available: z.boolean() })
+    .optional()
+    .catch(undefined),
 });
 export type ChatSettings = z.infer<typeof ChatSettings>;
 
@@ -102,6 +122,22 @@ export const ChatSettingsPatchRequest = z
      * by deleting the account.
      */
     translationEnabled: z.boolean().optional(),
+    /**
+     * Aura's AI assistant on or off (`v0.52.0`). `true` needs
+     * `assistantConsent` in the same body — 400 `consent_required` without.
+     * `false` is always accepted: it is the withdrawal. The same state again
+     * records nothing.
+     *
+     * A server on an older package answers 400 to this field: the client then
+     * hides the button and the switch — never blocks the chat over it.
+     */
+    assistantEnabled: z.boolean().optional(),
+    /**
+     * Which text and which place the switch above was pressed with — rules in
+     * `assistant.ts`. Only together with `assistantEnabled`: alone it is 400
+     * `consent_invalid`.
+     */
+    assistantConsent: AssistantConsent.optional(),
   })
   .strict();
 export type ChatSettingsPatchRequest = z.infer<typeof ChatSettingsPatchRequest>;
