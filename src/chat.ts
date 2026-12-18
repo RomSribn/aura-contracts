@@ -27,8 +27,22 @@ export type MessageDirection = z.infer<typeof MessageDirection>;
  * know. `trial_unanswered` (`v0.45.0`, `AURAT-0273`) closes a free trial the
  * advisor did not answer in time, in place of `session_finished` — an apology,
  * and the trial is the person's again.
+ *
+ * `advisor_away` (`v0.52.0`, BFF `AURAT-0300`) — the person wrote while no
+ * advisor was online: "‹advisor› is away right now and will be back around
+ * ‹time›. Your message is saved — they'll answer first thing." The name comes
+ * from the catalog by `advisorId`, the time from `Message.advisorAway`; the
+ * card may carry the button that turns on Aura's AI assistant (see there). At
+ * most one per break, after the person's message. Its `content` is a fixed
+ * English sentence without the name or the time, for the clients that predate
+ * the marker.
  */
-export const MESSAGE_MARKERS = ['session_started', 'session_finished', 'trial_unanswered'] as const;
+export const MESSAGE_MARKERS = [
+  'session_started',
+  'session_finished',
+  'trial_unanswered',
+  'advisor_away',
+] as const;
 export type MessageMarker = (typeof MESSAGE_MARKERS)[number];
 
 /**
@@ -151,6 +165,30 @@ export const MessageTranslationUpdate = z.object({
   translation: MessageTranslation,
 });
 export type MessageTranslationUpdate = z.infer<typeof MessageTranslationUpdate>;
+
+/**
+ * What the "advisor is away" card says beyond its marker (`v0.52.0`, BFF
+ * `AURAT-0300`) — see `Message.advisorAway`.
+ */
+export const AdvisorAway = z.object({
+  /**
+   * ISO 8601 — when the advisors' next shift starts by their schedules, the
+   * server's clock. Show it in the device's time zone ("around 2:00 PM"; with
+   * the weekday when it is not today). `null` — unknown: a shift should be on
+   * by the schedule but nobody is there, or none starts within two days. Then
+   * leave the time out.
+   */
+  backAt: z.string().nullable(),
+  /**
+   * Aura's AI assistant could answer when the card was made (the server runs
+   * it and has budget for it). Draw the button "Ask Aura's AI assistant" only
+   * when this is `true`, `ChatSettings.assistant.available` is `true` now, the
+   * person has not switched it on (`ChatSettings.assistant.enabled`), and the
+   * card is the thread's newest `advisor_away`.
+   */
+  assistant: z.boolean(),
+});
+export type AdvisorAway = z.infer<typeof AdvisorAway>;
 
 /**
  * A chat message. `id` is the BFF's own orderable id — Chatwoot message ids
@@ -279,6 +317,34 @@ export const Message = z.object({
    * harm the note on `idempotencyKey` guards against.
    */
   translation: MessageTranslation.optional().catch(undefined),
+  /**
+   * `true` only on a message of Aura's AI assistant (`v0.52.0`, `AURAF-0026`,
+   * BFF `AURAT-0300`) — absent, not `false`, on every other message, as
+   * `spread` is. What a client may rely on:
+   *
+   * - `direction` is `'advisor'`: the assistant writes into the advisor's
+   *   thread, and a new direction would stop every older client from parsing
+   *   the message. It is not the advisor and not a person — draw its own
+   *   bubble, signed `ASSISTANT_DISPLAY_NAME` (always visible), without the
+   *   advisor's portrait; the previews (Home, the chat list) carry the same
+   *   mark;
+   * - `translation` behaves exactly as on an advisor's reply: the assistant
+   *   writes English and the server translates it into the chat language;
+   * - `sessionInvite` on such a message is the assistant's booking card — see
+   *   `SessionInvite.startsAt`;
+   * - its push carries `MessagePushData.assistant`.
+   *
+   * A client that predates the field shows it as the advisor's bubble — which
+   * is why the assistant's first message of a break always begins with "I'm
+   * Aura's AI assistant, not an advisor."
+   */
+  assistant: z.boolean().optional(),
+  /**
+   * Present only on the `advisor_away` marker (`v0.52.0`) — see `AdvisorAway`.
+   * `.catch(undefined)`: a value this client cannot read drops the card's
+   * details, never the message; draw the card without the time and the button.
+   */
+  advisorAway: AdvisorAway.optional().catch(undefined),
 });
 export type Message = z.infer<typeof Message>;
 
@@ -577,6 +643,13 @@ export type WsServerEvent = z.infer<typeof WsServerEvent>;
 export const MessagePushData = z.object({
   type: z.literal('message.new'),
   advisorId: AdvisorId,
+  /**
+   * `'true'` when the new message is Aura's AI assistant's (`v0.52.0`, BFF
+   * `AURAT-0300`) — a string, as every FCM data value. Title the notification
+   * `ASSISTANT_DISPLAY_NAME` instead of the advisor's name. Absent on every
+   * other push; a client that predates it titles it with the advisor.
+   */
+  assistant: z.literal('true').optional(),
 });
 export type MessagePushData = z.infer<typeof MessagePushData>;
 

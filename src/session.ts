@@ -705,7 +705,16 @@ export type SessionPricingQuery = z.infer<typeof SessionPricingQuery>;
  * while `boolean → object` would break every client already parsing the field.
  * The card's numbers are named by the booking sheet the button opens.
  */
-export const SessionInvite = z.object({});
+export const SessionInvite = z.object({
+  /**
+   * ISO 8601 — only on the booking card of Aura's AI assistant (`v0.52.0`,
+   * BFF `AURAT-0300`; the message has `assistant`): when the advisor is back.
+   * A hint, not a slot: the booking sheet preselects the first free slot at or
+   * after it; with none, it behaves as without the field. A chatter's card
+   * never carries it.
+   */
+  startsAt: z.string().optional(),
+});
 export type SessionInvite = z.infer<typeof SessionInvite>;
 
 /**
