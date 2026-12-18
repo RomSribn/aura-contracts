@@ -20,7 +20,8 @@ import { LANGUAGES } from './language';
  * Rules for the clients — the same as for email updates (`email.ts`):
  *
  * - send `assistantConsent` only together with `assistantEnabled`, and only
- *   from the place it names: the button of the "advisor is away" card is
+ *   from the place it names: the button of the "advisor is away" card
+ *   (`AdvisorAway`) is
  *   `away_card`, the switch in the profile `profile`. Switching on needs it —
  *   400 `consent_required` without; a consent without the switch is 400
  *   `consent_invalid`. Switching off is always accepted; when a consent comes

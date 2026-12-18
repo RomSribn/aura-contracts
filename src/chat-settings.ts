@@ -79,7 +79,8 @@ export const ChatSettings = z.object({
    * - `enabled` — the person switched it on and has not switched it off: it
    *   answers in their chats while no advisor is online.
    * - `available` — the server answers with it right now. `false` while it is
-   *   switched off on the server or out of budget: no button on the card.
+   *   switched off on the server or out of budget. The card's button follows
+   *   `AdvisorAway.assistant` instead — the state of that break.
    *
    * The profile shows the switch when `available` or `enabled` — turning it
    * off is always possible.

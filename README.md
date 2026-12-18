@@ -50,19 +50,22 @@ BFF's chat-settings and translation pipeline ship (`AURAF-0024`).
 
 `v0.52.0` adds **Aura's AI assistant**, which answers while no advisor is
 online (`AURAF-0026` stage 2; BFF `AURAT-0300`, web `AURAT-0301`, app
-`AURAT-0302`). `MESSAGE_MARKERS` gains `advisor_away` — the "advisor is away"
-card — with `Message.advisorAway { backAt, assistant }`: when the advisors are
-back by their schedules, and whether the card may carry the button "Ask Aura's
-AI assistant". `Message.assistant: true` marks the assistant's own message
-(`direction` stays `'advisor'`), signed `ASSISTANT_DISPLAY_NAME`;
-`MessagePushData.assistant: 'true'` titles its push; `SessionInvite.startsAt`
-is the assistant's booking card's hint of a time. The consent is its own
-(`assistant.ts`: `assistant-v1`, places `away_card` and `profile`) and travels
-in `PATCH /v1/me/chat-settings` as `assistantEnabled` + `assistantConsent`;
-`ChatSettings.assistant { enabled, available }` reads it back. Additive: an
-older client draws the card as its English `content`, the assistant as the
-advisor's bubble (its first message says it is an AI), and never shows the
-button — so the assistant never answers it unasked.
+`AURAT-0302`). "Your advisor is away" is a **state of the conversation, not a
+message**: `AdvisorAway { backAt, assistant }` — when the advisors are back by
+their schedules, and whether the card may offer the button "Ask Aura's AI
+assistant" — rides on `ConversationSummary.advisorAway` and
+`HistoryResponse.advisorAway` while a break is open, and the new socket event
+`advisor.away` carries every change (`null` when it closes). The client draws
+the card above the composer; it is never in the history. `Message.assistant:
+true` marks the assistant's own message (`direction` stays `'advisor'`), signed
+`ASSISTANT_DISPLAY_NAME`; `MessagePushData.assistant: 'true'` titles its push;
+`SessionInvite.startsAt` is the assistant's booking card's hint of a time. The
+consent is its own (`assistant.ts`: `assistant-v1`, places `away_card` and
+`profile`) and travels in `PATCH /v1/me/chat-settings` as `assistantEnabled` +
+`assistantConsent`; `ChatSettings.assistant { enabled, available }` reads it
+back. Additive: an older client drops the unknown event and fields, shows the
+assistant as the advisor's bubble (its first message says it is an AI), and
+never shows the button — so the assistant never answers it unasked.
 
 `v0.51.0` makes a **free trial count only while both are in the chat** (BFF
 `AURAT-0303`, web `AURAT-0304`, app `AURAT-0305`): `SessionTrial.waitingFor` —

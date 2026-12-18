@@ -27,22 +27,8 @@ export type MessageDirection = z.infer<typeof MessageDirection>;
  * know. `trial_unanswered` (`v0.45.0`, `AURAT-0273`) closes a free trial the
  * advisor did not answer in time, in place of `session_finished` — an apology,
  * and the trial is the person's again.
- *
- * `advisor_away` (`v0.52.0`, BFF `AURAT-0300`) — the person wrote while no
- * advisor was online: "‹advisor› is away right now and will be back around
- * ‹time›. Your message is saved — they'll answer first thing." The name comes
- * from the catalog by `advisorId`, the time from `Message.advisorAway`; the
- * card may carry the button that turns on Aura's AI assistant (see there). At
- * most one per break, after the person's message. Its `content` is a fixed
- * English sentence without the name or the time, for the clients that predate
- * the marker.
  */
-export const MESSAGE_MARKERS = [
-  'session_started',
-  'session_finished',
-  'trial_unanswered',
-  'advisor_away',
-] as const;
+export const MESSAGE_MARKERS = ['session_started', 'session_finished', 'trial_unanswered'] as const;
 export type MessageMarker = (typeof MESSAGE_MARKERS)[number];
 
 /**
@@ -167,8 +153,20 @@ export const MessageTranslationUpdate = z.object({
 export type MessageTranslationUpdate = z.infer<typeof MessageTranslationUpdate>;
 
 /**
- * What the "advisor is away" card says beyond its marker (`v0.52.0`, BFF
- * `AURAT-0300`) — see `Message.advisorAway`.
+ * "Your advisor is away" (`v0.52.0`, BFF `AURAT-0300`) — a state of the
+ * conversation, not a message: present while the conversation has an open
+ * break (the person wrote while no advisor was online, and nobody has come
+ * back or answered since). It is never in the history.
+ *
+ * Where a client reads it: `ConversationSummary.advisorAway` (the chat list),
+ * `HistoryResponse.advisorAway` (the thread, on every page — the state now, not
+ * the page's), and the `advisor.away` socket event, which carries every change
+ * and `null` when the break closes. No push.
+ *
+ * Draw it as a card at the bottom of the thread, above the composer, while it
+ * is present: "‹advisor› is away right now and will be back around ‹time›.
+ * Your message is saved — they'll answer first thing." The name comes from the
+ * catalog by `advisorId`.
  */
 export const AdvisorAway = z.object({
   /**
@@ -180,11 +178,11 @@ export const AdvisorAway = z.object({
    */
   backAt: z.string().nullable(),
   /**
-   * Aura's AI assistant could answer when the card was made (the server runs
-   * it and has budget for it). Draw the button "Ask Aura's AI assistant" only
-   * when this is `true`, `ChatSettings.assistant.available` is `true` now, the
-   * person has not switched it on (`ChatSettings.assistant.enabled`), and the
-   * card is the thread's newest `advisor_away`.
+   * Aura's AI assistant can answer in this break right now (the server runs
+   * it, and its budget and daily ceiling are not spent). Draw the button "Ask
+   * Aura's AI assistant" when this is `true` and the person has not switched
+   * the assistant on (`ChatSettings.assistant.enabled`). It may change during
+   * the break — the socket says when.
    */
   assistant: z.boolean(),
 });
@@ -339,12 +337,6 @@ export const Message = z.object({
    * Aura's AI assistant, not an advisor."
    */
   assistant: z.boolean().optional(),
-  /**
-   * Present only on the `advisor_away` marker (`v0.52.0`) — see `AdvisorAway`.
-   * `.catch(undefined)`: a value this client cannot read drops the card's
-   * details, never the message; draw the card without the time and the button.
-   */
-  advisorAway: AdvisorAway.optional().catch(undefined),
 });
 export type Message = z.infer<typeof Message>;
 
@@ -534,6 +526,13 @@ export const HistoryResponse = z.object({
    * the page of history.
    */
   translations: z.array(MessageTranslationUpdate).optional().catch(undefined),
+  /**
+   * The conversation's "advisor is away" state NOW (`v0.52.0`), on every
+   * response whatever the page — see `AdvisorAway`. Absent while the advisor
+   * is not away, and from a server that predates it. `.catch(undefined)`: a
+   * value this client cannot read drops the card, never the history.
+   */
+  advisorAway: AdvisorAway.optional().catch(undefined),
 });
 export type HistoryResponse = z.infer<typeof HistoryResponse>;
 
@@ -561,6 +560,11 @@ export type HistoryResponse = z.infer<typeof HistoryResponse>;
 export const ConversationSummary = z.object({
   advisorId: AdvisorId,
   lastMessage: Message,
+  /**
+   * Present while the conversation has an open "advisor is away" break
+   * (`v0.52.0`) — see `AdvisorAway`. `.catch(undefined)`, as on the thread.
+   */
+  advisorAway: AdvisorAway.optional().catch(undefined),
 });
 export type ConversationSummary = z.infer<typeof ConversationSummary>;
 
@@ -631,6 +635,16 @@ export const WsServerEvent = z.discriminatedUnion('type', [
     advisorId: AdvisorId,
     messageId: z.string(),
     translation: MessageTranslation,
+  }),
+  // The conversation's "advisor is away" state changed (`v0.52.0`, BFF
+  // `AURAT-0300`): a break opened, the assistant became available or not in
+  // it, or it closed — `null`. Replace the state of `advisorId`'s thread. No
+  // FCM push: a backgrounded app reads it from the thread or the list. A
+  // client built before this event drops it as an unknown type.
+  z.object({
+    type: z.literal('advisor.away'),
+    advisorId: AdvisorId,
+    away: AdvisorAway.nullable(),
   }),
 ]);
 export type WsServerEvent = z.infer<typeof WsServerEvent>;
