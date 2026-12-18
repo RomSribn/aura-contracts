@@ -164,9 +164,8 @@ export type MessageTranslationUpdate = z.infer<typeof MessageTranslationUpdate>;
  * and `null` when the break closes. No push.
  *
  * Draw it as a card at the bottom of the thread, above the composer, while it
- * is present: "‹advisor› is away right now and will be back around ‹time›.
- * Your message is saved — they'll answer first thing." The name comes from the
- * catalog by `advisorId`.
+ * is present. Its words are the clients', the same on the web and in the app;
+ * the advisor's name comes from the catalog by `advisorId`.
  */
 export const AdvisorAway = z.object({
   /**
