@@ -27,6 +27,14 @@ export type MessageDirection = z.infer<typeof MessageDirection>;
  * know. `trial_unanswered` (`v0.45.0`, `AURAT-0273`) closes a free trial the
  * advisor did not answer in time, in place of `session_finished` — an apology,
  * and the trial is the person's again.
+ *
+ * **Every `system` line ends a session, as far as the shipped apps know.** All
+ * app builds to date read an unknown marker — or a `system` line with none —
+ * as a session's end: `features/chat/lib/map-message.ts` (`toneOf` → muted) and
+ * `screens/chat-thread/lib/thread-anchors.ts` (`lastSessionEndOf`). So a new
+ * `system` line that does NOT end a session must never reach those builds:
+ * carry it as conversation state instead (as `AdvisorAway` does, `v0.52.0`),
+ * or add it only once those builds are retired.
  */
 export const MESSAGE_MARKERS = ['session_started', 'session_finished', 'trial_unanswered'] as const;
 export type MessageMarker = (typeof MESSAGE_MARKERS)[number];
