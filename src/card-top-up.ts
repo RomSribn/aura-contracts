@@ -226,6 +226,71 @@ export const CardTopUpCancelRequest = z.object({
 });
 export type CardTopUpCancelRequest = z.infer<typeof CardTopUpCancelRequest>;
 
+/**
+ * What the person answered when asked why they left the payment (`v0.53.0`, BFF
+ * `AURAT-0312`, web `AURAT-0311`) — one tap, optional, no free text:
+ *
+ * - `too_expensive` — it costs too much;
+ * - `not_now` — not at this moment;
+ * - `expected_free` — they expected it to be free;
+ * - `trial_not_for_me` — the free trial did not suit them (offered only to a
+ *   person whose trial ran);
+ * - `card_trust` — they would rather not enter a card here;
+ * - `payment_problem` — the payment did not work.
+ */
+export const CardTopUpLeaveAnswer = z.enum([
+  'too_expensive',
+  'not_now',
+  'expected_free',
+  'trial_not_for_me',
+  'card_trust',
+  'payment_problem',
+]);
+export type CardTopUpLeaveAnswer = z.infer<typeof CardTopUpLeaveAnswer>;
+
+/**
+ * What the person was paying for when they left (`v0.53.0`):
+ *
+ * - `trial_extension` — carrying on after a free trial;
+ * - `extension` — more time in a paid session;
+ * - `booking` — a new session;
+ * - `top_up` — the balance itself.
+ *
+ * The client's word, for reports only: the server does not check it, and no
+ * money depends on it.
+ */
+export const CardTopUpLeaveContext = z.enum([
+  'trial_extension',
+  'extension',
+  'booking',
+  'top_up',
+]);
+export type CardTopUpLeaveContext = z.infer<typeof CardTopUpLeaveContext>;
+
+/**
+ * Body of `POST /v1/wallet/top-ups/card/:paymentId/leave-answer` (`v0.53.0`).
+ * Answers `204` with no body.
+ *
+ * Two calls: `answer: null` when the question is shown, then the answer, if the
+ * person gives one. `answer` is required, so a body that forgot it is never
+ * taken for "shown".
+ *
+ * The first call fixes the time (the server's clock) and the `context`. An
+ * answer lands on top of a `null`, or on its own if it arrives first; nothing
+ * else is ever overwritten. A repeat is `204` and changes nothing, and so is a
+ * call about an attempt that was paid.
+ *
+ * Unlike the cancel's `reason`, the body is strict: a value the server does not
+ * know is `400`. Another account's `paymentId`, or one the server never saw,
+ * is `404`. The attempt's status and the money never change.
+ */
+export const CardTopUpLeaveRequest = z.object({
+  /** `null` — the question was shown, with no answer (yet). */
+  answer: CardTopUpLeaveAnswer.nullable(),
+  context: CardTopUpLeaveContext,
+});
+export type CardTopUpLeaveRequest = z.infer<typeof CardTopUpLeaveRequest>;
+
 /** 400: the amount is not whole dollars inside `CARD_TOP_UP_MIN_USD…MAX_USD`. */
 export const CARD_TOP_UP_AMOUNT_INVALID = 'card_top_up_amount_invalid';
 /** 400: `returnPath` is not a plain path, or the request came from no web origin. */
