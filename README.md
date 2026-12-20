@@ -28,6 +28,8 @@ server refuses a season by them, the clients draw by them (see `v0.27.0`) — an
 | `consent` | `SessionConsent`, `ExtensionConsent`, `TermsConsent`, `SessionConsentVersion`, `TermsConsentVersion`, `BOOKING_CONSENT_VERSIONS`, `NOW_CONSENT_VERSIONS`, `EXTENSION_CONSENT_VERSIONS`, `TERMS_CONSENT_VERSIONS`, `SESSION_CONSENT_TEXTS`, `CONSENT_REQUIRED`, `CONSENT_INVALID` | AURAD-0024, AURAT-0216, AURAT-0218 |
 | `email` | `MarketingConsent`, `MarketingConsentSource`, `MarketingConsentVersion`, `MARKETING_EMAIL_CONSENT_VERSIONS`, `MARKETING_CONSENT_SOURCES`, `MARKETING_EMAIL_CONSENT_TEXTS`, `EmailUnsubscribeRequest`, `EMAIL_UNSUBSCRIBE_PATH` | AURAT-0285, AURAT-0287 |
 | `ad-attribution` | `AdAttribution`, `AdConsent`, `AdConsentDecision`, `AdConsentVersion`, `AdFirstTouch`, `AdFbc`, `AdFbp`, `AdAttributionResponse`, `AD_CONSENT_VERSIONS`, `AD_CONSENT_TEXTS` | AURAI-0015, AURAT-0227, AURAT-0228 |
+| `pay-leave` | `PayLeaveContext`, `PAY_LEAVE_TEXT_MAX_LENGTH` (shared by `card-top-up` and `store-leave`) | AURAT-0312, AURAT-0314 |
+| `store-leave` | `StoreLeaveAnswer`, `StoreLeaveRequest` | AURAT-0313, AURAT-0314 |
 | `envelope` | `ApiError` | AURAI-0002 |
 | `profile` | `ProfileResponse` (+ `chat`), `ProfilePatchRequest` (+ `marketingConsent`, `timeZone`), `Email`, `BirthDate`, `TIME_ZONE_MAX_LENGTH` | AURAF-0015, AURAT-0063, AURAF-0024, AURAT-0287 |
 | `tarot` | `TarotCard`, `TarotCardId`, `LocalDate`, `DailyCardQuery`, `DailyCardResponse`, `MarkDailyCardDrawnRequest`, `DailyCardClaim`, `GuestDailyCardResponse`, `ClaimDailyCardRequest` | AURAD-0012, AURAT-0049, AURAT-0272 |
@@ -47,6 +49,18 @@ floats. Session and wallet shapes were aligned to the as-built BFF in
 `WsServerEvent` are forward contracts the BFF starts emitting in `AURAT-0009`;
 the chat-translation shapes of `v0.31.0` are forward contracts too, until the
 BFF's chat-settings and translation pipeline ship (`AURAF-0024`).
+
+`v0.55.0` adds **why a person left a store payment** in the mobile app (BFF
+`AURAT-0314`, app `AURAT-0313`): `POST /v1/wallet/top-ups/store/leave-answer`
+takes `StoreLeaveRequest { leaveId, answer, context, productId, storeOpened,
+text? }` and answers `204`. The question is the card's one, with
+`StoreLeaveAnswer.store_payment` in place of `card_trust`; there is no attempt
+behind it, so the client mints `leaveId`, one per showing, and sends
+`answer: null` when the question is shown, then the answer. The amount is the
+server's own for `productId`. `PayLeaveContext` and `PAY_LEAVE_TEXT_MAX_LENGTH`
+are the neutral names for what both questions share; `CardTopUpLeaveContext` and
+`CARD_TOP_UP_LEAVE_TEXT_MAX_LENGTH` stay, with the same values. Additive; an
+older server answers `404`, so the client asks only after the server ships.
 
 `v0.54.0` lets a person who left a card payment **say why in their own words**
 (BFF `AURAT-0312`, web `AURAT-0311`): `CardTopUpLeaveAnswer` gains `other`, and

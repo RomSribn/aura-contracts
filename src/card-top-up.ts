@@ -2,6 +2,12 @@ import { z } from 'zod';
 
 import { AdAttribution } from './ad-attribution';
 import { TermsConsent } from './consent';
+import {
+  checkPayLeaveText,
+  PAY_LEAVE_TEXT_MAX_LENGTH,
+  PayLeaveContext,
+  payLeaveText,
+} from './pay-leave';
 
 /**
  * Card top-up on the web (`AURAD-0023`; BFF `AURAT-0207`, web `AURAT-0208`): a
@@ -252,29 +258,17 @@ export const CardTopUpLeaveAnswer = z.enum([
 export type CardTopUpLeaveAnswer = z.infer<typeof CardTopUpLeaveAnswer>;
 
 /**
- * What the person was paying for when they left (`v0.53.0`):
- *
- * - `trial_extension` — carrying on after a free trial;
- * - `extension` — more time in a paid session;
- * - `booking` — a new session;
- * - `top_up` — the balance itself.
- *
- * The client's word, for reports only: the server does not check it, and no
- * money depends on it.
+ * What the person was paying for when they left (`v0.53.0`). The same values as
+ * `PayLeaveContext`, which a store payment uses too (`v0.55.0`).
  */
-export const CardTopUpLeaveContext = z.enum([
-  'trial_extension',
-  'extension',
-  'booking',
-  'top_up',
-]);
+export const CardTopUpLeaveContext = PayLeaveContext;
 export type CardTopUpLeaveContext = z.infer<typeof CardTopUpLeaveContext>;
 
 /**
- * The longest `CardTopUpLeaveRequest.text` (`v0.54.0`): after trimming, in
- * UTF-16 units — JS `.length`, the way a textarea's `maxlength` counts.
+ * The longest `CardTopUpLeaveRequest.text` (`v0.54.0`) — the same rule as
+ * `PAY_LEAVE_TEXT_MAX_LENGTH`.
  */
-export const CARD_TOP_UP_LEAVE_TEXT_MAX_LENGTH = 300;
+export const CARD_TOP_UP_LEAVE_TEXT_MAX_LENGTH = PAY_LEAVE_TEXT_MAX_LENGTH;
 
 /**
  * Body of `POST /v1/wallet/top-ups/card/:paymentId/leave-answer` (`v0.53.0`).
@@ -307,30 +301,9 @@ export const CardTopUpLeaveRequest = z
      * characters. Whatever they typed: show it escaped, never log it. A NUL
      * character is refused — the server's database cannot store one.
      */
-    text: z
-      .string()
-      .trim()
-      .min(1)
-      .max(CARD_TOP_UP_LEAVE_TEXT_MAX_LENGTH)
-      .refine((value) => !value.includes('\u0000'), 'text must not contain a NUL character')
-      .optional(),
+    text: payLeaveText.optional(),
   })
-  .superRefine((value, ctx) => {
-    if (value.answer === 'other' && value.text === undefined) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: ['text'],
-        message: "text is required with answer 'other'",
-      });
-    }
-    if (value.answer !== 'other' && value.text !== undefined) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: ['text'],
-        message: "text is only allowed with answer 'other'",
-      });
-    }
-  });
+  .superRefine(checkPayLeaveText);
 export type CardTopUpLeaveRequest = z.infer<typeof CardTopUpLeaveRequest>;
 
 /** 400: the amount is not whole dollars inside `CARD_TOP_UP_MIN_USD…MAX_USD`. */
