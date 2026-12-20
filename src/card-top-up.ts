@@ -228,7 +228,7 @@ export type CardTopUpCancelRequest = z.infer<typeof CardTopUpCancelRequest>;
 
 /**
  * What the person answered when asked why they left the payment (`v0.53.0`, BFF
- * `AURAT-0312`, web `AURAT-0311`) — one tap, optional, no free text:
+ * `AURAT-0312`, web `AURAT-0311`) — optional, one tap, or their own words:
  *
  * - `too_expensive` — it costs too much;
  * - `not_now` — not at this moment;
@@ -236,7 +236,9 @@ export type CardTopUpCancelRequest = z.infer<typeof CardTopUpCancelRequest>;
  * - `trial_not_for_me` — the free trial did not suit them (offered only to a
  *   person whose trial ran);
  * - `card_trust` — they would rather not enter a card here;
- * - `payment_problem` — the payment did not work.
+ * - `payment_problem` — the payment did not work;
+ * - `other` (`v0.54.0`) — something else, in the person's own words: comes with
+ *   `CardTopUpLeaveRequest.text`.
  */
 export const CardTopUpLeaveAnswer = z.enum([
   'too_expensive',
@@ -245,6 +247,7 @@ export const CardTopUpLeaveAnswer = z.enum([
   'trial_not_for_me',
   'card_trust',
   'payment_problem',
+  'other',
 ]);
 export type CardTopUpLeaveAnswer = z.infer<typeof CardTopUpLeaveAnswer>;
 
@@ -268,6 +271,12 @@ export const CardTopUpLeaveContext = z.enum([
 export type CardTopUpLeaveContext = z.infer<typeof CardTopUpLeaveContext>;
 
 /**
+ * The longest `CardTopUpLeaveRequest.text` (`v0.54.0`): after trimming, in
+ * UTF-16 units — JS `.length`, the way a textarea's `maxlength` counts.
+ */
+export const CARD_TOP_UP_LEAVE_TEXT_MAX_LENGTH = 300;
+
+/**
  * Body of `POST /v1/wallet/top-ups/card/:paymentId/leave-answer` (`v0.53.0`).
  * Answers `204` with no body.
  *
@@ -283,12 +292,45 @@ export type CardTopUpLeaveContext = z.infer<typeof CardTopUpLeaveContext>;
  * Unlike the cancel's `reason`, the body is strict: a value the server does not
  * know is `400`. Another account's `paymentId`, or one the server never saw,
  * is `404`. The attempt's status and the money never change.
+ *
+ * `text` (`v0.54.0`) goes with `answer: 'other'` and with nothing else: `other`
+ * without it, or `text` beside another answer or `null`, is `400`. It is
+ * written together with the answer, once, under the same rule.
  */
-export const CardTopUpLeaveRequest = z.object({
-  /** `null` — the question was shown, with no answer (yet). */
-  answer: CardTopUpLeaveAnswer.nullable(),
-  context: CardTopUpLeaveContext,
-});
+export const CardTopUpLeaveRequest = z
+  .object({
+    /** `null` — the question was shown, with no answer (yet). */
+    answer: CardTopUpLeaveAnswer.nullable(),
+    context: CardTopUpLeaveContext,
+    /**
+     * The person's own reason, trimmed, 1 to `CARD_TOP_UP_LEAVE_TEXT_MAX_LENGTH`
+     * characters. Whatever they typed: show it escaped, never log it. A NUL
+     * character is refused — the server's database cannot store one.
+     */
+    text: z
+      .string()
+      .trim()
+      .min(1)
+      .max(CARD_TOP_UP_LEAVE_TEXT_MAX_LENGTH)
+      .refine((value) => !value.includes('\u0000'), 'text must not contain a NUL character')
+      .optional(),
+  })
+  .superRefine((value, ctx) => {
+    if (value.answer === 'other' && value.text === undefined) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['text'],
+        message: "text is required with answer 'other'",
+      });
+    }
+    if (value.answer !== 'other' && value.text !== undefined) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['text'],
+        message: "text is only allowed with answer 'other'",
+      });
+    }
+  });
 export type CardTopUpLeaveRequest = z.infer<typeof CardTopUpLeaveRequest>;
 
 /** 400: the amount is not whole dollars inside `CARD_TOP_UP_MIN_USD…MAX_USD`. */
