@@ -24,12 +24,14 @@ server refuses a season by them, the clients draw by them (see `v0.27.0`) — an
 | `device` | `DeviceToken`, `DevicePlatform`, `RegisterDeviceRequest`, `APP_PLATFORM_HEADER`, `AppPlatform` | AURAF-0007-002, AURAT-0241, AURAT-0290 |
 | `session` | `Session`, `SessionStatus`, `SessionFinishReason`, `SessionPricing`, `SessionInvite`, book/extend/finish/active requests + responses, `SessionResponse`, `SessionPriceDiscount`, `SESSION_DISCOUNT_KINDS`, `SESSION_PRICE_CHANGED`, `SessionEndingPushData`, `toSessionEndingPushWire`, `SESSION_ENDING_LEAD_SECONDS`, `SessionQuizContext`, `SESSION_QUIZ_*_MAX_LENGTH`, `SessionTrial`, `SESSION_TRIAL_OUTCOMES`, `TRIAL_WAITING_FOR` | AURAD-0002, AURAT-0008, AURAF-0013, AURAF-0020, AURAT-0268, AURAT-0276, AURAT-0303, AURAT-0300 |
 | `wallet` | `WalletResponse`, `FirstSessionOffer`, `TopUpRequest`, `TopUpResponse`, `GooglePlayTopUpRequest`, `GooglePlayTopUpResponse`, `AppleTopUpRequest`, `AppleTopUpResponse` | AURAD-0002, AURAT-0007, AURAD-0010, AURAD-0017, AURAF-0017 |
-| `card-top-up` | `CardTopUpRequest` (+ `adAttribution`), `CardCheckoutUi`, `CardTopUpResponse`, `CardTopUpStatus`, `CardTopUpStatusResponse`, `CardTopUpCancelReason`, `CardTopUpCancelRequest`, `CardTopUpLeaveAnswer`, `CardTopUpLeaveContext`, `CardTopUpLeaveRequest`, `CARD_TOP_UP_LEAVE_TEXT_MAX_LENGTH`, `CARD_TOP_UP_MIN_USD`, `CARD_TOP_UP_MAX_USD`, `CARD_TOP_UP_AMOUNT_INVALID`, `CARD_TOP_UP_RETURN_PATH_INVALID`, `CARD_TOP_UP_PAYMENT_CONFLICT`, `CARD_TOP_UP_TOO_MANY_STARTS` | AURAD-0023, AURAT-0207, AURAT-0208, AURAT-0211, AURAT-0212, AURAT-0213, AURAT-0295, AURAT-0312 |
+| `card-top-up` | `CardTopUpRequest` (+ `adAttribution`), `CardCheckoutUi`, `CardTopUpResponse`, `CardTopUpStatus`, `CardTopUpStatusResponse`, `CardTopUpCancelReason`, `CardTopUpCancelRequest`, `CardTopUpLeaveAnswer`, `CardTopUpLeaveContext`, `CardTopUpLeaveAskedOn`, `CardTopUpLeaveRequest`, `CARD_TOP_UP_LEAVE_TEXT_MAX_LENGTH`, `CARD_TOP_UP_MIN_USD`, `CARD_TOP_UP_MAX_USD`, `CARD_TOP_UP_AMOUNT_INVALID`, `CARD_TOP_UP_RETURN_PATH_INVALID`, `CARD_TOP_UP_PAYMENT_CONFLICT`, `CARD_TOP_UP_TOO_MANY_STARTS` | AURAD-0023, AURAT-0207, AURAT-0208, AURAT-0211, AURAT-0212, AURAT-0213, AURAT-0295, AURAT-0312, AURAT-0321 |
 | `consent` | `SessionConsent`, `ExtensionConsent`, `TermsConsent`, `SessionConsentVersion`, `TermsConsentVersion`, `BOOKING_CONSENT_VERSIONS`, `NOW_CONSENT_VERSIONS`, `EXTENSION_CONSENT_VERSIONS`, `TERMS_CONSENT_VERSIONS`, `SESSION_CONSENT_TEXTS`, `CONSENT_REQUIRED`, `CONSENT_INVALID` | AURAD-0024, AURAT-0216, AURAT-0218 |
 | `email` | `MarketingConsent`, `MarketingConsentSource`, `MarketingConsentVersion`, `MARKETING_EMAIL_CONSENT_VERSIONS`, `MARKETING_CONSENT_SOURCES`, `MARKETING_EMAIL_CONSENT_TEXTS`, `EmailUnsubscribeRequest`, `EMAIL_UNSUBSCRIBE_PATH` | AURAT-0285, AURAT-0287 |
 | `ad-attribution` | `AdAttribution`, `AdConsent`, `AdConsentDecision`, `AdConsentVersion`, `AdFirstTouch`, `AdFbc`, `AdFbp`, `AdAttributionResponse`, `AD_CONSENT_VERSIONS`, `AD_CONSENT_TEXTS` | AURAI-0015, AURAT-0227, AURAT-0228 |
-| `pay-leave` | `PayLeaveContext`, `PAY_LEAVE_TEXT_MAX_LENGTH` (shared by `card-top-up` and `store-leave`) | AURAT-0312, AURAT-0314 |
+| `pay-leave` | `PayLeaveContext`, `PAY_LEAVE_TEXT_MAX_LENGTH` (shared by `card-top-up`, `store-leave`, `trial-leave` and `pay-question`) | AURAT-0312, AURAT-0314, AURAT-0321 |
 | `store-leave` | `StoreLeaveAnswer`, `StoreLeaveRequest` | AURAT-0313, AURAT-0314 |
+| `trial-leave` | `TrialLeaveAnswer`, `TrialLeaveRequest` | AURAT-0315, AURAT-0321 |
+| `pay-question` | `PayQuestion`, `PayQuestionResponse` | AURAT-0315, AURAT-0321 |
 | `envelope` | `ApiError` | AURAI-0002 |
 | `profile` | `ProfileResponse` (+ `chat`), `ProfilePatchRequest` (+ `marketingConsent`, `timeZone`), `Email`, `BirthDate`, `TIME_ZONE_MAX_LENGTH` | AURAF-0015, AURAT-0063, AURAF-0024, AURAT-0287 |
 | `tarot` | `TarotCard`, `TarotCardId`, `LocalDate`, `DailyCardQuery`, `DailyCardResponse`, `MarkDailyCardDrawnRequest`, `DailyCardClaim`, `GuestDailyCardResponse`, `ClaimDailyCardRequest` | AURAD-0012, AURAT-0049, AURAT-0272 |
@@ -49,6 +51,19 @@ floats. Session and wallet shapes were aligned to the as-built BFF in
 `WsServerEvent` are forward contracts the BFF starts emitting in `AURAT-0009`;
 the chat-translation shapes of `v0.31.0` are forward contracts too, until the
 BFF's chat-settings and translation pipeline ship (`AURAF-0024`).
+
+`v0.56.0` adds **what stopped a person after a free trial**, and lets the server
+say whom to ask (BFF `AURAT-0321`, web `AURAT-0315`). `GET
+/v1/wallet/pay-question` answers `PayQuestionResponse { question }`: a trial that
+ran with no attempt to pay after it (`kind: 'trial'`), a card payment whose tab
+was closed (`kind: 'payment'`), or `null` — at most one question a week per
+person. The trial's answer goes to `POST /v1/sessions/:sessionId/leave-answer`
+as `TrialLeaveRequest { answer, text? }`, with two answers of its own,
+`trial_enough` and `did_not_see`; the payment's goes to its existing route, with
+the new optional `CardTopUpLeaveRequest.askedOn: 'return'`. New card attempts
+send `CardTopUpRequest.context` — what they pay for — and are never refused for
+it. Additive; an older server answers `404` to both routes and drops the new
+fields.
 
 `v0.55.0` adds **why a person left a store payment** in the mobile app (BFF
 `AURAT-0314`, app `AURAT-0313`): `POST /v1/wallet/top-ups/store/leave-answer`

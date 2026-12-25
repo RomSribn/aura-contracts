@@ -121,6 +121,15 @@ export const CardTopUpRequest = z.object({
    * goes on.
    */
   adAttribution: AdAttribution.optional(),
+  /**
+   * What the person is paying for (`v0.56.0`, `AURAT-0321`, `AURAT-0315`) —
+   * sent with every new attempt. Kept with the attempt, so that the server can
+   * ask later about one left unpaid (`PayQuestion`); without it, only a payment
+   * for carrying on after a free trial is known. The client's word: no money
+   * depends on it. **Never a `400` because of this field**: a value the server
+   * does not know is dropped, and the payment goes on.
+   */
+  context: PayLeaveContext.optional(),
 });
 export type CardTopUpRequest = z.infer<typeof CardTopUpRequest>;
 
@@ -271,6 +280,16 @@ export type CardTopUpLeaveContext = z.infer<typeof CardTopUpLeaveContext>;
 export const CARD_TOP_UP_LEAVE_TEXT_MAX_LENGTH = PAY_LEAVE_TEXT_MAX_LENGTH;
 
 /**
+ * When the person was asked (`v0.56.0`, BFF `AURAT-0321`, web `AURAT-0315`):
+ *
+ * - `close` — at once, as they left the payment;
+ * - `return` — on a later visit, because the server said so (`PayQuestion`,
+ *   kind `payment`).
+ */
+export const CardTopUpLeaveAskedOn = z.enum(['close', 'return']);
+export type CardTopUpLeaveAskedOn = z.infer<typeof CardTopUpLeaveAskedOn>;
+
+/**
  * Body of `POST /v1/wallet/top-ups/card/:paymentId/leave-answer` (`v0.53.0`).
  * Answers `204` with no body.
  *
@@ -302,6 +321,12 @@ export const CardTopUpLeaveRequest = z
      * character is refused — the server's database cannot store one.
      */
     text: payLeaveText.optional(),
+    /**
+     * When the question was shown (`v0.56.0`, `AURAT-0321`). Left out — not
+     * said: a client older than the field, which asks on closing only. Fixed by
+     * the first call, like `context`.
+     */
+    askedOn: CardTopUpLeaveAskedOn.optional(),
   })
   .superRefine(checkPayLeaveText);
 export type CardTopUpLeaveRequest = z.infer<typeof CardTopUpLeaveRequest>;
