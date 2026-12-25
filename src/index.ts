@@ -14,6 +14,8 @@ export * from './loyalty';
 export * from './card-top-up';
 export { PAY_LEAVE_TEXT_MAX_LENGTH, PayLeaveContext } from './pay-leave';
 export * from './store-leave';
+export * from './trial-leave';
+export * from './pay-question';
 export * from './envelope';
 export * from './profile';
 export * from './tarot';

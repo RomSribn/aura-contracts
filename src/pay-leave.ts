@@ -1,7 +1,8 @@
 import { z } from 'zod';
 
-// What the two questions "What stopped you?" share — after a card payment
-// (`card-top-up.ts`) and after a store one (`store-leave.ts`).
+// What the questions "What stopped you?" share — after a card payment
+// (`card-top-up.ts`), after a store one (`store-leave.ts`) and after a free
+// trial (`trial-leave.ts`).
 
 /**
  * What the person was paying for when they left (`v0.53.0` as
@@ -27,7 +28,7 @@ export const PAY_LEAVE_TEXT_MAX_LENGTH = 300;
 /**
  * The person's own reason, trimmed, 1 to `PAY_LEAVE_TEXT_MAX_LENGTH`
  * characters. A NUL character is refused — the server's database cannot store
- * one. Not exported from the package: it is a field of the two requests.
+ * one. Not exported from the package: it is a field of the requests.
  */
 export const payLeaveText = z
   .string()
